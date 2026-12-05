@@ -11,7 +11,7 @@ setup() {
   TEST_ANTIGEN_DIR="$TEST_HOME/.antigen"
   TEST_PATH="$TEST_BIN:/bin:/usr/bin"
   TEST_SHELL="/bin/bash"
-  unset TEST_SKIP_CHSH TEST_XDG_DATA_HOME TEST_FONT_DOWNLOAD_FAIL
+  unset TEST_SKIP_CHSH TEST_XDG_DATA_HOME TEST_FONT_DOWNLOAD_FAIL TEST_HERDR_APP_HOME
 
   write_fake_grep
 
@@ -93,6 +93,7 @@ run_setup() {
   SHELL="$TEST_SHELL" \
   DOTFILES_DIR="$TEST_DOTFILES_DIR" \
   CONFIG_DIR="$TEST_CONFIG_DIR" \
+  HERDR_APP_HOME="${TEST_HERDR_APP_HOME:-}" \
   ANTIGEN_DIR="$TEST_ANTIGEN_DIR" \
   GIT_BIN="$TEST_BIN/git" \
   GREP_BIN="$TEST_BIN/grep" \
@@ -555,5 +556,27 @@ Describe 'setup.sh'
     When run run_setup
     The status should be success
     The file "$TEST_CONFIG_DIR/ghostty/config.ghostty.bak" should not be exist
+  End
+
+  It 'links repo herdr themes and keeps herdr own themes'
+    mkdir -p "$TEST_ANTIGEN_DIR" "$TEST_DOTFILES_DIR/herdr/themes" \
+      "$TEST_CONFIG_DIR/herdr-app/themes"
+    echo '{}' > "$TEST_DOTFILES_DIR/herdr/themes/mine.json"
+    echo '{}' > "$TEST_CONFIG_DIR/herdr-app/themes/atom-one-dark.json"
+    When run run_setup
+    The status should be success
+    Assert symlink_to "$TEST_CONFIG_DIR/herdr-app/themes/mine.json" \
+      "$TEST_DOTFILES_DIR/herdr/themes/mine.json"
+    The file "$TEST_CONFIG_DIR/herdr-app/themes/atom-one-dark.json" should be exist
+  End
+
+  It 'links herdr themes under HERDR_APP_HOME'
+    TEST_HERDR_APP_HOME="$TEST_HOME/herdr-home"
+    mkdir -p "$TEST_ANTIGEN_DIR" "$TEST_DOTFILES_DIR/herdr/themes"
+    echo '{}' > "$TEST_DOTFILES_DIR/herdr/themes/mine.json"
+    When run run_setup
+    The status should be success
+    Assert symlink_to "$TEST_HERDR_APP_HOME/themes/mine.json" \
+      "$TEST_DOTFILES_DIR/herdr/themes/mine.json"
   End
 End

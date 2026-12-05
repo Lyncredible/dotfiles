@@ -133,6 +133,40 @@ Describe 'Write-GhosttyWrapper' {
   }
 }
 
+Describe 'Get-HerdrThemesDir' {
+  It 'prefers HERDR_APP_HOME, like Herdr does' {
+    $saved = $env:HERDR_APP_HOME
+    try {
+      $env:HERDR_APP_HOME = 'C:\herdr'
+      Get-HerdrThemesDir | Should -Be 'C:\herdr\themes'
+      $env:HERDR_APP_HOME = $null
+      Get-HerdrThemesDir | Should -Be (Join-Path $HOME '.config\herdr-app\themes')
+    } finally {
+      $env:HERDR_APP_HOME = $saved
+    }
+  }
+}
+
+Describe 'Copy-HerdrThemes' {
+  It 'copies repo themes and keeps Herdr own themes' {
+    $dots = Join-Path $TestDrive 'dots'
+    $themes = Join-Path $TestDrive 'herdr\themes'
+    $null = New-Item -ItemType File -Force -Path "$dots\herdr\themes\mine.json" -Value '{"a":1}'
+    $null = New-Item -ItemType File -Force -Path "$themes\atom-one-dark.json" -Value '{}'
+    $null = New-Item -ItemType File -Force -Path "$themes\mine.json" -Value '{"old":1}'
+    Copy-HerdrThemes -DotfilesDir $dots -ThemesDir $themes
+    [IO.File]::ReadAllText("$themes\mine.json") | Should -Be '{"a":1}'
+    "$themes\atom-one-dark.json" | Should -Exist
+  }
+
+  It 'ships a Dimmed Monokai theme with 16 ANSI colors' {
+    $path = Join-Path $PSScriptRoot '..\..\herdr\themes\dimmed-monokai.json'
+    $theme = Get-Content -Raw $path | ConvertFrom-Json
+    $theme.ansi.Count | Should -Be 16
+    $theme.background | Should -Be '#1f1f1f'
+  }
+}
+
 Describe 'Write-VimrcWrappers' {
   BeforeEach {
     $script:home_ = Join-Path $TestDrive ([guid]::NewGuid())

@@ -196,6 +196,18 @@ EOF
 }
 
 # Install the four terminal styles without downloading the full Nerd Fonts archive.
+# Herdr reads themes from ~/.config/herdr-app/themes (HERDR_APP_HOME picks another home).
+# Link each repo theme there; Herdr's own themes in that folder stay.
+ensure_herdr_themes() {
+  herdr_dir="${HERDR_APP_HOME:-$CONFIG_DIR/herdr-app}"
+  ensure_dir "$herdr_dir"
+  ensure_dir "$herdr_dir/themes"
+  for theme in "$DOTFILES_DIR/herdr/themes"/*.json; do
+    [ -f "$theme" ] || continue
+    ensure_symlink "$theme" "$herdr_dir/themes/$(basename "$theme")"
+  done
+}
+
 install_terminal_font() (
   case "$("$UNAME_BIN" -s)" in
     Darwin) font_dir="$HOME/Library/Fonts" ;;
@@ -333,6 +345,7 @@ main() {
   ensure_dir "$CONFIG_DIR"
   ensure_macos_config
   write_ghostty_wrapper
+  ensure_herdr_themes
   install_terminal_font || printf '%s\n' 'Warning: could not install JetBrainsMono Nerd Font.' >&2
   ensure_claude_config
   ensure_local_bin

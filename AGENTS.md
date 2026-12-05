@@ -95,6 +95,9 @@ Zsh shell, Powerlevel10k, window management, terminal configs.
   (picking `macos` or `linux` from `uname -s`) and `setup.ps1` writes
   `%LOCALAPPDATA%\ghostty\config.ghostty`. Each includes `config`, the OS file, then an
   optional machine-local `config.local`. Change shortcuts in both `macos` and `keys-alt`.
+- Herdr themes live in `herdr/themes/`. `setup.sh` links them into
+  `${HERDR_APP_HOME:-~/.config/herdr-app}/themes`; `setup.ps1` copies them there. Pick one
+  with Herdr's theme picker; that choice is per machine.
 - `~/.vimrc` (Git for Windows' Vim) and `~/_vimrc` (native Vim) are generated files that source
   the repo `.vimrc`, then `~/.vimrc_local`; links would need admin or Developer Mode.
 - AutoHotkey (`init.ahk`) is installed with winget and run at logon from a Startup-folder
