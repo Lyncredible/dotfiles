@@ -527,6 +527,11 @@ Describe 'repo .gitconfig' {
     $out = & git -c "include.path=$gitconfig" -C $repo status --short 2>&1
     $LASTEXITCODE | Should -Be 0 -Because "$out"
   }
+
+  It 'uses OpenSSL for HTTPS, which does post-quantum key exchange' {
+    $gitconfig = (Resolve-Path (Join-Path $PSScriptRoot '..\..\.gitconfig')).Path
+    & git config --file $gitconfig http.sslBackend | Should -Be 'openssl'
+  }
 }
 
 Describe 'install.ps1 bootstrap' {

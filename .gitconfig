@@ -19,3 +19,7 @@
 	diff = less
 [help]
 	autocorrect = 50
+[http]
+	# Git for Windows: OpenSSL 3.5 does hybrid post-quantum key exchange (X25519MLKEM768);
+	# SChannel doesn't yet. Overrides the installer's system setting. Ignored elsewhere.
+	sslBackend = openssl

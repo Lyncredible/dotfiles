@@ -58,7 +58,8 @@ Zsh shell, Powerlevel10k, window management, terminal configs.
 
 - `install.ps1` / `setup.ps1` mirror `install.sh` / `setup.sh`; `setup.ps1` stays idempotent.
 - Both setups add `.gitconfig` to the global git `include.path`, so every OS shares it.
-  Keep it valid for Git for Windows: size values must be 2g or less.
+  Keep it valid for Git for Windows: size values must be 2g or less. Its `http.sslBackend =
+  openssl` beats the installer's system `schannel`: SChannel lacks post-quantum key exchange.
 - PowerShell 7 (`pwsh`) only. `install.ps1` is the exception: a fresh machine only has Windows
   PowerShell 5.1, so it installs git and pwsh, clones, then runs `setup.ps1` with pwsh. Keep
   `install.ps1` ASCII with 5.1 syntax; a Pester test parses it in `powershell.exe`.
