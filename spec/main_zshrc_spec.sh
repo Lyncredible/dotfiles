@@ -8,6 +8,7 @@ setup() {
   PROC_VERSION_FILE="$TEST_HOME/proc-version"
   export PROC_VERSION_FILE
   unset SSH_CONNECTION TMUX TEST_RUN_DOTFILES_UPDATED TEST_RUN_NO_UV TERM COLORTERM
+  unset SSH_TTY DISPLAY WAYLAND_DISPLAY TEST_OSTYPE
 
   mkdir -p \
     "$TEST_HOME/.dotfiles/claude" \
@@ -142,6 +143,12 @@ run_main_eval() {
   DOTFILES_UPDATED="${TEST_RUN_DOTFILES_UPDATED:-0}" \
   NO_UV="${TEST_RUN_NO_UV:-true}" \
   SSH_CONNECTION="${SSH_CONNECTION:-}" \
+  SSH_TTY="${SSH_TTY:-}" \
+  DISPLAY="${DISPLAY:-}" \
+  WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}" \
+  DOTFILES_OSTYPE="${TEST_OSTYPE:-linux-gnu}" \
+  SUBL_BIN="$TEST_BIN/subl" \
+  MACOS_SUBL="$TEST_HOME/Sublime Text.app/subl" \
   TMUX="${TMUX:-}" \
   TERM="${TERM:-}" \
   COLORTERM="${COLORTERM:-}" \
@@ -162,14 +169,66 @@ Describe 'main.zshrc helper behavior'
   Before 'setup'
   After 'cleanup'
 
-  It 'sets EDITOR to vim over SSH'
+  stub_subl() {
+    make_stub subl <<'STUB'
+#!/bin/sh
+exit 0
+STUB
+  }
+
+  stub_wslsubl() {
+    printf '#!/bin/sh\nexit %s\n' "$1" | make_stub wslsubl
+  }
+
+  It 'sets EDITOR to subl on a Linux desktop with Sublime Text'
+    stub_subl
+    WAYLAND_DISPLAY=wayland-0
+    When run run_main_eval 'print -r -- "$EDITOR"'
+    The status should be success
+    The output should equal "$TEST_BIN/subl -n -w"
+  End
+
+  It 'sets EDITOR to vim over SSH, even with X forwarding'
+    stub_subl
     SSH_CONNECTION=1
+    DISPLAY=localhost:10.0
     When run run_main_eval 'print -r -- "$EDITOR"'
     The status should be success
     The output should equal 'vim'
   End
 
-  It 'sets EDITOR to wslsubl when WSL is detected'
+  It 'sets EDITOR to vim when only SSH_TTY marks the session as SSH'
+    stub_subl
+    SSH_TTY=/dev/pts/1
+    DISPLAY=:0
+    When run run_main_eval 'print -r -- "$EDITOR"'
+    The status should be success
+    The output should equal 'vim'
+  End
+
+  It 'sets EDITOR to vim on Linux without a display'
+    stub_subl
+    When run run_main_eval 'print -r -- "$EDITOR"'
+    The status should be success
+    The output should equal 'vim'
+  End
+
+  It 'sets EDITOR to vim on a desktop without Sublime Text'
+    DISPLAY=:0
+    When run run_main_eval 'print -r -- "$EDITOR"'
+    The status should be success
+    The output should equal 'vim'
+  End
+
+  It 'ignores a subl shell function, which git cannot run'
+    DISPLAY=:0
+    When run run_main_eval 'subl() { :; }; selected_editor'
+    The status should be success
+    The output should equal 'vim'
+  End
+
+  It 'sets EDITOR to wslsubl when WSL is detected and Windows Sublime Text exists'
+    stub_wslsubl 0
     cat > "$PROC_VERSION_FILE" <<'FILE'
 Linux version Microsoft
 FILE
@@ -179,6 +238,7 @@ FILE
   End
 
   It 'detects WSL2, whose kernel version is lowercase'
+    stub_wslsubl 0
     cat > "$PROC_VERSION_FILE" <<'FILE'
 Linux version 6.6.0-microsoft-standard-WSL2
 FILE
@@ -187,10 +247,24 @@ FILE
     The output should equal 'wslsubl -n -w'
   End
 
-  It 'sets EDITOR to subl by default'
+  It 'sets EDITOR to vim on WSL without Windows Sublime Text'
+    stub_wslsubl 1
+    cat > "$PROC_VERSION_FILE" <<'FILE'
+Linux version 6.6.0-microsoft-standard-WSL2
+FILE
     When run run_main_eval 'print -r -- "$EDITOR"'
     The status should be success
-    The output should equal 'subl -n -w'
+    The output should equal 'vim'
+  End
+
+  It 'uses the app bundle subl on macOS when subl is not on PATH'
+    TEST_OSTYPE=darwin25.0
+    mkdir -p "$TEST_HOME/Sublime Text.app"
+    printf '#!/bin/sh\n' > "$TEST_HOME/Sublime Text.app/subl"
+    chmod +x "$TEST_HOME/Sublime Text.app/subl"
+    When run run_main_eval 'print -r -- "$EDITOR"'
+    The status should be success
+    The output should equal "${TEST_HOME}/Sublime\\ Text.app/subl -n -w"
   End
 
   It 'raises a low open-file limit'

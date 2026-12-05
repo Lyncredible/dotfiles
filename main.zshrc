@@ -5,6 +5,9 @@ PROC_VERSION_FILE="${PROC_VERSION_FILE:-/proc/version}"
 UV_BIN="${UV_BIN:-uv}"
 FZF_BIN="${FZF_BIN:-fzf}"
 GO_BIN="${GO_BIN:-go}"
+SUBL_BIN="${SUBL_BIN:-subl}"
+DOTFILES_OSTYPE="${DOTFILES_OSTYPE:-$OSTYPE}"
+MACOS_SUBL="${MACOS_SUBL:-/Applications/Sublime Text.app/Contents/SharedSupport/bin/subl}"
 FZF_APT_KEY_BINDINGS="${FZF_APT_KEY_BINDINGS:-/usr/share/doc/fzf/examples/key-bindings.zsh}"
 
 configure_antigen() {
@@ -57,14 +60,31 @@ is_wsl() {
   [[ -r "$PROC_VERSION_FILE" && "$(<"$PROC_VERSION_FILE")" == *[Mm]icrosoft* ]]
 }
 
+# A desktop you sit at: macOS, WSL (the Windows desktop), or Linux with a display.
+# SSH sessions are CLI, even with X forwarding.
+has_gui() {
+  [[ -z "$SSH_CONNECTION" && -z "$SSH_TTY" ]] || return 1
+  [[ "$DOTFILES_OSTYPE" == darwin* || -n "$DISPLAY" || -n "$WAYLAND_DISPLAY" ]] || is_wsl
+}
+
+# Sublime Text in a GUI session when it is installed, else vim. whence -p skips the
+# oh-my-zsh sublime plugin's subl function, which git can't run from EDITOR.
 selected_editor() {
-  if [[ -n "$SSH_CONNECTION" ]]; then
-    printf 'vim\n'
-  elif is_wsl; then
-    printf 'wslsubl -n -w\n'
-  else
-    printf 'subl -n -w\n'
+  if has_gui; then
+    if is_wsl; then
+      if wslsubl --installed; then
+        printf 'wslsubl -n -w\n'
+        return
+      fi
+    elif whence -p "$SUBL_BIN" >/dev/null; then
+      printf '%s -n -w\n' "${(q)SUBL_BIN}"
+      return
+    elif [[ "$DOTFILES_OSTYPE" == darwin* && -x "$MACOS_SUBL" ]]; then
+      printf '%s -n -w\n' "${(q)MACOS_SUBL}"
+      return
+    fi
   fi
+  printf 'vim\n'
 }
 
 configure_editor() {

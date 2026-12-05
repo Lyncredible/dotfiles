@@ -1,6 +1,19 @@
 #!/bin/zsh
 # shellcheck shell=bash
 # Open files in Windows Sublime Text from WSL. EDITOR uses it there; see main.zshrc.
+# `wslsubl --installed` succeeds when Windows Sublime Text can be found.
+
+WINDOWS_SUBL="${WINDOWS_SUBL:-/mnt/c/Program Files/Sublime Text/subl.exe}"
+
+if whence -p subl.exe >/dev/null; then
+  subl=subl.exe
+elif [[ -x "$WINDOWS_SUBL" ]]; then
+  subl="$WINDOWS_SUBL"
+else
+  [[ "$1" == --installed ]] || printf 'wslsubl: Windows Sublime Text not found\n' >&2
+  exit 1
+fi
+[[ "$1" == --installed ]] && exit 0
 
 # extract last argument (the file path)
 for last; do true; done
@@ -9,4 +22,4 @@ for last; do true; done
 all=( "${@:1:$(($# - 1))}" "$(wslpath -w "$last")" )
 
 # launch with windows path
-subl.exe "${all[@]}"
+"$subl" "${all[@]}"

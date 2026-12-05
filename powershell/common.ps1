@@ -43,7 +43,7 @@ function Get-DotfilesMissingTools {
 }
 
 # Port of selected_editor in main.zshrc: vim over SSH, otherwise Sublime Text, waiting for
-# its window to close. $null when Sublime Text is not installed.
+# its window to close. Without Sublime Text, vim if installed, else $null.
 function Get-DotfilesEditor {
   param(
     [string[]]$SublimePaths = @(
@@ -59,6 +59,8 @@ function Get-DotfilesEditor {
     # Quoted for git, which runs EDITOR through a shell.
     if (Test-Path -LiteralPath $path) { return "`"$path`" -n -w" }
   }
+  # Without either, git falls back to its own vim; other tools get vim if one is on PATH.
+  if (Get-Command vim -CommandType Application -ErrorAction SilentlyContinue) { return 'vim' }
   return $null
 }
 

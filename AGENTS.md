@@ -119,8 +119,10 @@ Zsh shell, Powerlevel10k, window management, terminal configs.
    AutoHotkey (Windows) mirror each other's keybindings.
    Update both when changing window shortcuts.
 
-5. **Editor detection**: SSH → vim, WSL → wslsubl, local → subl.
-   Set in `main.zshrc`; `Get-DotfilesEditor` in `common.ps1` does SSH → vim, else subl.
+5. **Editor detection**: Sublime Text in a GUI session, vim otherwise. `has_gui` in
+   `main.zshrc`: not SSH (`SSH_CONNECTION`/`SSH_TTY`), and macOS, WSL, or a Linux display.
+   WSL uses `wslsubl`, which finds Windows `subl.exe`. Without Sublime Text, vim.
+   `Get-DotfilesEditor` in `common.ps1` does SSH → vim, else subl, else vim.
 
 ## Hooks
 

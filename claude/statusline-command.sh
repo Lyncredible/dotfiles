@@ -3,6 +3,18 @@ set -e
 
 # Model effort · dir · ctx N% used/size · in N out N · 5h N% left · 7d N% left   (subscription)
 # Model effort · dir · ctx N% used/size · in N out N · $X.XX                      (API pricing)
+
+# On Windows, an app started before winget installed jq has a PATH without it.
+if ! command -v jq >/dev/null 2>&1; then
+  for jq_dir in "$HOME/AppData/Local/Microsoft/WinGet/Links" \
+    "$HOME"/AppData/Local/Microsoft/WinGet/Packages/jqlang.jq_*; do
+    if [ -x "$jq_dir/jq.exe" ]; then
+      PATH="$PATH:$jq_dir"
+      break
+    fi
+  done
+fi
+
 cat | jq -r --slurpfile s "$HOME/.claude/settings.json" '
   def c(n): "\u001b[" + n + "m";
   def paint(n): c(n) + . + c("0");

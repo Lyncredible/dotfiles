@@ -38,6 +38,9 @@ cat > "$TEST_HOME/bin/fzf" <<'EOF'
 exit 1
 EOF
 chmod +x "$TEST_HOME/bin/fzf"
+# A desktop session with Sublime Text, so EDITOR is subl.
+printf '#!/bin/sh\n' > "$TEST_HOME/bin/subl"
+chmod +x "$TEST_HOME/bin/subl"
 
 mkdir -p "$TEST_HOME/.dotfiles/claude"
 cat > "$TEST_HOME/.dotfiles/claude/settings.json" <<'JSON'
@@ -74,6 +77,8 @@ TERM="${TERM:-xterm-256color}" \
 PATH="$TEST_HOME/bin:/bin:/usr/bin" \
 NO_UV=true \
 SSH_CONNECTION='' \
+SSH_TTY='' \
+DISPLAY=:0 \
 TMUX='' \
 POWERLEVEL9K_DISABLE_GITSTATUS=true \
 "$ZSH_BIN" -i >"$STDOUT_FILE" 2>"$STDERR_FILE"

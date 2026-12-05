@@ -107,8 +107,14 @@ Describe 'Get-DotfilesEditor' {
       Should -Be "`"$subl`" -n -w"
   }
 
-  It 'is null without Sublime Text' {
+  It 'is vim without Sublime Text when vim is on PATH' {
     Mock Get-Command { $null } -ParameterFilter { $Name -eq 'subl' }
+    Mock Get-Command { [pscustomobject]@{ Name = 'vim' } } -ParameterFilter { $Name -eq 'vim' }
+    Get-DotfilesEditor -SublimePaths @('C:\no\subl.exe') | Should -Be 'vim'
+  }
+
+  It 'is null without Sublime Text or vim' {
+    Mock Get-Command { $null } -ParameterFilter { $Name -eq 'subl' -or $Name -eq 'vim' }
     Get-DotfilesEditor -SublimePaths @('C:\no\subl.exe') | Should -BeNullOrEmpty
   }
 }
