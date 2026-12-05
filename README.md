@@ -64,3 +64,5 @@ Invoke-Pester spec/powershell   # or: make test-powershell
 ## Agent Skills
 - `add-lync-skill`: Add or update a skill in this repo, even when the agent is
   running from another working directory, then commit and push it.
+- `herdr-core`: Use `hc` for persistent terminals, sub-agents, and other machines; loads
+  the installed version's manual from `hc --skill`.

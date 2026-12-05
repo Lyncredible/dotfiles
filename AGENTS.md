@@ -163,6 +163,8 @@ Zsh shell, Powerlevel10k, window management, terminal configs.
   from claude.ai.
 - `add-lync-skill`: Add or update a skill in this repo from any working
   directory, then commit and push the intended changes.
+- `herdr-core`: Points agents at `hc --skill`, hc's own manual for the installed version,
+  instead of a copy that goes stale.
 
 ## Tests and linting
 
