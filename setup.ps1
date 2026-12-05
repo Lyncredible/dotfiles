@@ -101,8 +101,8 @@ function Write-GhosttyWrapper {
 }
 
 # Herdr reads themes from ~/.config/herdr-app/themes (HERDR_APP_HOME picks another home).
-# File links need admin or Developer Mode, so each repo theme is copied there; the daily
-# update reruns this. Herdr's own themes in that folder stay.
+# Each repo theme is linked there. File links need Developer Mode (or admin); without it the
+# theme is copied, and the daily update reruns this. Herdr's own themes in that folder stay.
 function Get-HerdrThemesDir {
   $herdrHome = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else {
     Join-Path $HOME '.config\herdr-app'
@@ -110,7 +110,13 @@ function Get-HerdrThemesDir {
   return (Join-Path $herdrHome 'themes')
 }
 
-function Copy-HerdrThemes {
+# A seam for tests: throws when this account may not create file links.
+function New-FileLink {
+  param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Target)
+  $null = New-Item -ItemType SymbolicLink -Path $Path -Target $Target -ErrorAction Stop
+}
+
+function Set-HerdrThemes {
   param(
     [Parameter(Mandatory)][string]$DotfilesDir,
     [string]$ThemesDir = (Get-HerdrThemesDir)
@@ -118,11 +124,15 @@ function Copy-HerdrThemes {
   $null = New-Item -ItemType Directory -Force -Path $ThemesDir
   foreach ($theme in Get-ChildItem -Path (Join-Path $DotfilesDir 'herdr\themes') -Filter *.json) {
     $dest = Join-Path $ThemesDir $theme.Name
-    $content = [IO.File]::ReadAllText($theme.FullName)
-    if ((Test-Path -LiteralPath $dest) -and [IO.File]::ReadAllText($dest) -eq $content) {
-      continue
+    $item = Get-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue
+    if ($item.LinkType -eq 'SymbolicLink' -and $item.Target -eq $theme.FullName) { continue }
+    # A copy or link from an earlier run, or a stray file: the repo's theme replaces it.
+    if ($item) { Remove-Item -LiteralPath $dest -Force }
+    try {
+      New-FileLink -Path $dest -Target $theme.FullName
+    } catch {
+      [IO.File]::WriteAllText($dest, [IO.File]::ReadAllText($theme.FullName))
     }
-    [IO.File]::WriteAllText($dest, $content)
   }
 }
 
@@ -438,7 +448,7 @@ function Invoke-Setup {
   Remove-WindowsPowerShellWrapper
   Write-LocalProfiles
   Write-GhosttyWrapper -ConfigPath (Get-GhosttyConfigPath) -DotfilesDir $DotfilesDir
-  Copy-HerdrThemes -DotfilesDir $DotfilesDir
+  Set-HerdrThemes -DotfilesDir $DotfilesDir
   Write-VimrcWrappers -DotfilesDir $DotfilesDir
   Set-GitInclude -DotfilesDir $DotfilesDir
   Set-ClaudeConfig -DotfilesDir $DotfilesDir

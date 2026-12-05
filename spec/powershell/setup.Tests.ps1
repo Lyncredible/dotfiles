@@ -147,16 +147,45 @@ Describe 'Get-HerdrThemesDir' {
   }
 }
 
-Describe 'Copy-HerdrThemes' {
-  It 'copies repo themes and keeps Herdr own themes' {
+Describe 'Set-HerdrThemes' {
+  BeforeEach {
     $dots = Join-Path $TestDrive 'dots'
     $themes = Join-Path $TestDrive 'herdr\themes'
-    $null = New-Item -ItemType File -Force -Path "$dots\herdr\themes\mine.json" -Value '{"a":1}'
+    Remove-Item -Recurse -Force -Path $dots, $themes -ErrorAction SilentlyContinue
+    $repoTheme = New-Item -ItemType File -Force -Path "$dots\herdr\themes\mine.json" -Value '{"a":1}'
     $null = New-Item -ItemType File -Force -Path "$themes\atom-one-dark.json" -Value '{}'
     $null = New-Item -ItemType File -Force -Path "$themes\mine.json" -Value '{"old":1}'
-    Copy-HerdrThemes -DotfilesDir $dots -ThemesDir $themes
-    [IO.File]::ReadAllText("$themes\mine.json") | Should -Be '{"a":1}'
+  }
+
+  It 'links each repo theme in place of an old copy, keeping Herdr own themes' {
+    Mock New-FileLink {}
+    Set-HerdrThemes -DotfilesDir $dots -ThemesDir $themes
+    Should -Invoke New-FileLink -Times 1 -Exactly -ParameterFilter {
+      $Path -eq "$themes\mine.json" -and $Target -eq $repoTheme.FullName
+    }
+    "$themes\mine.json" | Should -Not -Exist
     "$themes\atom-one-dark.json" | Should -Exist
+  }
+
+  It 'copies a theme when file links are not allowed' {
+    Mock New-FileLink { throw 'A required privilege is not held by the client.' }
+    Set-HerdrThemes -DotfilesDir $dots -ThemesDir $themes
+    [IO.File]::ReadAllText("$themes\mine.json") | Should -Be '{"a":1}'
+    (Get-Item "$themes\mine.json").LinkType | Should -BeNullOrEmpty
+  }
+
+  It 'leaves a correct link alone' {
+    Remove-Item "$themes\mine.json"
+    try {
+      New-FileLink -Path "$themes\mine.json" -Target $repoTheme.FullName
+    } catch {
+      Set-ItResult -Skipped -Because 'this account cannot create file links'
+      return
+    }
+    Mock New-FileLink {}
+    Set-HerdrThemes -DotfilesDir $dots -ThemesDir $themes
+    Should -Invoke New-FileLink -Times 0 -Exactly
+    (Get-Item "$themes\mine.json").Target | Should -Be $repoTheme.FullName
   }
 
   It 'ships a Dimmed Monokai theme with 16 ANSI colors' {
