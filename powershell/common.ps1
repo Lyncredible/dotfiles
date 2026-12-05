@@ -15,6 +15,8 @@ $DotfilesWingetPackages = @(
   [pscustomobject]@{ Id = 'junegunn.fzf'; Command = 'fzf'; Paths = @() }
   # The venv alias runs uv.
   [pscustomobject]@{ Id = 'astral-sh.uv'; Command = 'uv'; Paths = @() }
+  # claude/statusline-command.sh pipes through jq.
+  [pscustomobject]@{ Id = 'jqlang.jq'; Command = 'jq'; Paths = @() }
   # init.ahk: window management, mirroring .hammerspoon on macOS.
   [pscustomobject]@{ Id = 'AutoHotkey.AutoHotkey'; Command = $null; Paths = $AutoHotkeyPaths }
 )

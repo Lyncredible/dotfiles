@@ -27,6 +27,9 @@ Zsh shell, Powerlevel10k, window management, terminal configs.
   [[ -f ~/.zshrc_post ]] && source ~/.zshrc_post   # optional local post
 ```
 
+- `~/.zshenv` is also a wrapper: `source ~/.dotfiles/.zshenv`, then `~/.zshenv_post`. Every
+  zsh reads it, including non-interactive `zsh -c` used by agents, so it puts `~/.local/bin`
+  on PATH. A hand-written `~/.zshenv` moves to `~/.zshenv_post` (`.bak` if that exists).
 - `~/.zshrc_pre`: env vars or overrides needed before plugins load.
 - `~/.zshrc_post`: aliases, functions, or work-specific config.
 - Neither file is tracked by this repo.
@@ -128,6 +131,9 @@ Zsh shell, Powerlevel10k, window management, terminal configs.
 
 - `~/.claude` is Claude Code's own directory (login, history, transcripts, caches). Never link
   it to the repo; older setups did, and `setup.sh` moves that state back home.
+- The settings merge and `claude/statusline-command.sh` need jq. Without one, `setup.sh`
+  installs the pinned, checksummed release binary to `~/.local/bin/jq`; Windows gets
+  `jqlang.jq` from winget.
 - `claude/` holds what roams: `CLAUDE.md`, `settings.json`, `agents/`, and `rules/`.
   - `~/.claude/CLAUDE.md` is a generated one-line `@import` of `claude/CLAUDE.md`.
     Machine-local instructions go below the import; setup keeps them.

@@ -48,7 +48,7 @@ STUB
 [ "${FONT_DOWNLOAD_FAIL:-0}" = 0 ] || exit 1
 while [ "$1" != --output ]; do shift; done
 printf '%s\n' "$3" >> "$HOME/.font_downloads"
-printf 'test font\n' > "$2"
+printf '%s\n' "$3" > "$2"
 STUB
 
   make_stub fc-cache <<'STUB'
@@ -56,12 +56,32 @@ STUB
 exit 0
 STUB
 
-  unset TEST_UNAME
+  unset TEST_UNAME TEST_ARCH TEST_JQ_BIN TEST_SHA256
   make_stub uname <<'STUB'
 #!/bin/sh
-echo "$FAKE_UNAME"
+if [ "$1" = -m ]; then echo "$FAKE_ARCH"; else echo "$FAKE_UNAME"; fi
+STUB
+
+  # The real sum of each jq release asset, keyed by the URL the curl stub wrote.
+  make_stub sha256sum <<'STUB'
+#!/bin/sh
+case "$FAKE_SHA256:$(cat "$1")" in
+  :*/jq-linux-amd64) sum=b1c22172dd303f3be49e935aa56aa48a8b7a46e0bc838b4997d3bb451495870f ;;
+  :*/jq-linux-arm64) sum=8b85c817833814ddca00a144c33705546355afccf0cf39b188f3cdb48b852309 ;;
+  :*/jq-macos-amd64) sum=e94b266e3c26690550006abe63152b782280f4e14374accdf04cbde844f00bc0 ;;
+  :*/jq-macos-arm64) sum=2d75340ba57a4b4b4c8708a21c2dc8e958a48aaa8bba13b27f77f6e4c0eca07e ;;
+  *) sum=$FAKE_SHA256 ;;
+esac
+echo "$sum  $1"
+STUB
+
+  make_stub installed-jq <<'STUB'
+#!/bin/sh
+exit 0
 STUB
 }
+
+JQ_RELEASES=https://github.com/jqlang/jq/releases/download/jq-1.8.2
 
 cleanup() {
   cleanup_test_root
@@ -83,6 +103,9 @@ run_setup() {
   XDG_DATA_HOME="${TEST_XDG_DATA_HOME:-}" \
   FONT_DOWNLOAD_FAIL="${TEST_FONT_DOWNLOAD_FAIL:-}" \
   FAKE_UNAME="${TEST_UNAME:-Linux}" \
+  FAKE_ARCH="${TEST_ARCH:-x86_64}" \
+  JQ_BIN="${TEST_JQ_BIN:-missing-jq}" \
+  FAKE_SHA256="${TEST_SHA256:-}" \
     /bin/sh "$SHELLSPEC_PROJECT_ROOT/setup.sh"
 }
 
@@ -287,6 +310,87 @@ Describe 'setup.sh'
     When run run_setup
     The status should be failure
     The contents of file "$TEST_HOME/.setup_calls" should not include 'chsh:-s'
+  End
+
+  It 'installs a checksummed jq into ~/.local/bin when none is on PATH'
+    mkdir -p "$TEST_ANTIGEN_DIR"
+    When run run_setup
+    The status should be success
+    The file "$TEST_HOME/.local/bin/jq" should be executable
+    The contents of file "$TEST_HOME/.font_downloads" \
+      should include "$JQ_RELEASES/jq-linux-amd64"
+  End
+
+  It 'downloads the macOS arm64 jq on Apple silicon'
+    mkdir -p "$TEST_ANTIGEN_DIR"
+    TEST_UNAME=Darwin
+    TEST_ARCH=arm64
+    When run run_setup
+    The status should be success
+    The file "$TEST_HOME/.local/bin/jq" should be executable
+    The contents of file "$TEST_HOME/.font_downloads" \
+      should include "$JQ_RELEASES/jq-macos-arm64"
+  End
+
+  It 'skips the jq download when jq is already on PATH'
+    mkdir -p "$TEST_ANTIGEN_DIR"
+    TEST_JQ_BIN=installed-jq
+    When run run_setup
+    The status should be success
+    The path "$TEST_HOME/.local/bin/jq" should not be exist
+    The contents of file "$TEST_HOME/.font_downloads" should not include 'jqlang'
+  End
+
+  It 'skips the jq download when ~/.local/bin/jq exists'
+    mkdir -p "$TEST_ANTIGEN_DIR"
+    run_setup >/dev/null
+    rm "$TEST_HOME/.font_downloads"
+    When run run_setup
+    The status should be success
+    The path "$TEST_HOME/.font_downloads" should not be exist
+  End
+
+  It 'discards a jq download whose checksum does not match'
+    mkdir -p "$TEST_ANTIGEN_DIR"
+    TEST_SHA256=0000
+    When run run_setup
+    The status should be success
+    The stderr should include 'Warning: could not install jq.'
+    The path "$TEST_HOME/.local/bin/jq" should not be exist
+    The value "$(ls -A "$TEST_HOME/.local/bin")" should equal ''
+  End
+
+  It 'writes a ~/.zshenv wrapper that sources the repo .zshenv'
+    mkdir -p "$TEST_ANTIGEN_DIR"
+    When run run_setup
+    The status should be success
+    The line 2 of contents of file "$TEST_HOME/.zshenv" \
+      should equal 'source ~/.dotfiles/.zshenv'
+    The line 3 of contents of file "$TEST_HOME/.zshenv" \
+      should equal '[[ -f ~/.zshenv_post ]] && source ~/.zshenv_post'
+    The path "$TEST_HOME/.zshenv_post" should not be exist
+  End
+
+  It 'moves a hand-written ~/.zshenv to ~/.zshenv_post, once'
+    mkdir -p "$TEST_ANTIGEN_DIR"
+    echo '. "$HOME/.cargo/env"' > "$TEST_HOME/.zshenv"
+    run_setup >/dev/null
+    When run run_setup
+    The status should be success
+    The contents of file "$TEST_HOME/.zshenv_post" should equal '. "$HOME/.cargo/env"'
+    The line 2 of contents of file "$TEST_HOME/.zshenv" \
+      should equal 'source ~/.dotfiles/.zshenv'
+    The path "$TEST_HOME/.zshenv.bak" should not be exist
+  End
+
+  It 'backs up a hand-written ~/.zshenv when ~/.zshenv_post exists'
+    mkdir -p "$TEST_ANTIGEN_DIR"
+    echo 'old-env' > "$TEST_HOME/.zshenv"
+    echo 'existing-post' > "$TEST_HOME/.zshenv_post"
+    When run run_setup
+    The status should be success
+    The contents of file "$TEST_HOME/.zshenv.bak" should equal 'old-env'
+    The contents of file "$TEST_HOME/.zshenv_post" should equal 'existing-post'
   End
 
   It 'migrates .zshrc_local to .zshrc_post'

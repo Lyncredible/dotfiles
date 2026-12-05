@@ -12,7 +12,7 @@ cat | jq -r --slurpfile s "$HOME/.claude/settings.json" '
   def usage_color: if . >= 80 then "31" elif . >= 50 then "33" else "32" end;
   def left_color: if . <= 20 then "31" elif . <= 50 then "33" else "32" end;
   (.workspace.current_dir // .cwd // "") as $dir
-  | (.effort.level? // .effort? // $s[0].effortLevel // empty) as $effort
+  | (.effort.level? // .effort? // $s[0].effortLevel // null) as $effort
   | [
     ((.model.display_name // "Claude") | paint("1;35"))
       + (if ($effort | type) == "string" then " " + ($effort | paint("2")) else "" end),
