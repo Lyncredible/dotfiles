@@ -579,4 +579,91 @@ Describe 'setup.sh'
     Assert symlink_to "$TEST_HERDR_APP_HOME/themes/mine.json" \
       "$TEST_DOTFILES_DIR/herdr/themes/mine.json"
   End
+
+  herdr_layout_fixture() {
+    TEST_JQ_BIN="$(command -v jq)"
+    herdr="$TEST_CONFIG_DIR/herdr-app"
+    mkdir -p "$TEST_ANTIGEN_DIR" "$TEST_DOTFILES_DIR/herdr/mods/files-plus" "$herdr/layouts"
+    echo 'v1' > "$TEST_DOTFILES_DIR/herdr/mods/files-plus/main.js"
+    printf '%s\n' '{"children":[{"content":{"mod":"files","props":{"bare":true}}},' \
+      '{"content":{"mod":"changes"}}]}' > "$herdr/layouts/main.json"
+    # Herdr shows the layout on the second try.
+    make_stub herdr-app <<'STUB'
+#!/bin/sh
+echo "herdr-app:$*" >> "$HOME/.setup_calls"
+[ -e "$HOME/.herdr_tried" ] &&
+  echo '{"layout":"main-files-plus"}' > "$HOME/.config/herdr-app/shared.json"
+touch "$HOME/.herdr_tried"
+STUB
+    make_stub sleep <<'STUB'
+#!/bin/sh
+exit 0
+STUB
+  }
+
+  It 'copies repo herdr mods and replaces a stale copy'
+    herdr_layout_fixture
+    run_setup >/dev/null
+    echo 'v2' > "$TEST_DOTFILES_DIR/herdr/mods/files-plus/main.js"
+    When run run_setup
+    The status should be success
+    The path "$herdr/mods/files-plus" should not be symlink
+    The contents of file "$herdr/mods/files-plus/main.js" should equal 'v2'
+  End
+
+  It 'builds the files-plus layout from main and switches to it once Herdr shows it'
+    herdr_layout_fixture
+    run_setup >/dev/null
+    When run run_setup
+    The status should be success
+    The output should not include 'files-plus'
+    The contents of file "$TEST_HOME/.setup_calls" should include \
+      'herdr-app:do layout.switch --name main-files-plus'
+    The value "$(grep -c herdr-app "$TEST_HOME/.setup_calls")" should equal 2
+    The value "$(jq -c '[.. | .mod? // empty]' "$herdr/layouts/main-files-plus.json")" \
+      should equal '["files-plus","changes"]'
+    The value "$(jq -r .title "$herdr/layouts/main-files-plus.json")" \
+      should equal 'Herdr (files-plus)'
+  End
+
+  It 'rebuilds the files-plus layout when Herdr updates main'
+    herdr_layout_fixture
+    run_setup >/dev/null
+    echo '{"content":{"mod":"files"},"new":true}' > "$herdr/layouts/main.json"
+    When run run_setup
+    The status should be success
+    The value "$(jq -c '[.new, .content.mod]' "$herdr/layouts/main-files-plus.json")" \
+      should equal '[true,"files-plus"]'
+  End
+
+  It 'skips the files-plus layout before Herdr has run'
+    TEST_JQ_BIN="$(command -v jq)"
+    mkdir -p "$TEST_ANTIGEN_DIR"
+    When run run_setup
+    The status should be success
+    The path "$TEST_CONFIG_DIR/herdr-app/layouts" should not be exist
+  End
+
+  It 'tells the user to pick the layout when Herdr is not running'
+    herdr_layout_fixture
+    make_stub herdr-app <<'STUB'
+#!/bin/sh
+exit 1
+STUB
+    When run run_setup
+    The status should be success
+    The output should include 'Herdr (files-plus)'
+  End
+
+  It 'gives up after three tries when Herdr never shows the layout'
+    herdr_layout_fixture
+    make_stub herdr-app <<'STUB'
+#!/bin/sh
+echo "herdr-app:$*" >> "$HOME/.setup_calls"
+STUB
+    When run run_setup
+    The status should be success
+    The output should include 'Herdr (files-plus)'
+    The value "$(grep -c herdr-app "$TEST_HOME/.setup_calls")" should equal 3
+  End
 End

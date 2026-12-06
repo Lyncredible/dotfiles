@@ -196,6 +196,127 @@ Describe 'Set-HerdrThemes' {
   }
 }
 
+Describe 'Set-HerdrMods' {
+  BeforeEach {
+    $dots = Join-Path $TestDrive 'dots'
+    $herdr = Join-Path $TestDrive 'herdr'
+    Remove-Item -Recurse -Force -Path $dots, $herdr -ErrorAction SilentlyContinue
+    $null = New-Item -ItemType File -Force -Path "$dots\herdr\mods\files-plus\main.js" -Value 'v1'
+    $null = New-Item -ItemType File -Force -Path "$dots\herdr\mods\files-plus\icons\a.svg" -Value '<svg/>'
+  }
+
+  It 'copies each repo mod, not a link, and replaces a stale copy' {
+    Set-HerdrMods -DotfilesDir $dots -HerdrHome $herdr
+    (Get-Item "$herdr\mods\files-plus").LinkType | Should -BeNullOrEmpty
+    "$herdr\mods\files-plus\icons\a.svg" | Should -Exist
+    $null = New-Item -ItemType File -Force -Path "$herdr\mods\files-plus\stray.js" -Value ''
+    Set-Content -NoNewline -Path "$dots\herdr\mods\files-plus\main.js" -Value 'v2'
+    Set-HerdrMods -DotfilesDir $dots -HerdrHome $herdr
+    Get-Content -Raw "$herdr\mods\files-plus\main.js" | Should -Be 'v2'
+    "$herdr\mods\files-plus\stray.js" | Should -Not -Exist
+  }
+
+  It 'leaves an up-to-date copy alone' {
+    Set-HerdrMods -DotfilesDir $dots -HerdrHome $herdr
+    $before = (Get-Item "$herdr\mods\files-plus\main.js").LastWriteTimeUtc
+    Start-Sleep -Milliseconds 50
+    Set-HerdrMods -DotfilesDir $dots -HerdrHome $herdr
+    (Get-Item "$herdr\mods\files-plus\main.js").LastWriteTimeUtc | Should -Be $before
+  }
+}
+
+Describe 'Set-HerdrFilesPlusLayout' {
+  BeforeEach {
+    $herdr = Join-Path $TestDrive ([guid]::NewGuid())
+    $main = '{"children":[{"content":{"mod":"files","props":{"bare":true}}},' +
+      '{"content":{"mod":"changes"}}],"options":{"gap":{"set":{"4":{"x":1}}}}}'
+    $null = New-Item -ItemType File -Force -Path "$herdr\layouts\main.json" -Value $main
+  }
+
+  It 'copies main with files-plus as the Files panel, reporting creation once' {
+    Set-HerdrFilesPlusLayout -HerdrHome $herdr | Should -BeTrue
+    $layout = Get-Content -Raw "$herdr\layouts\main-files-plus.json" | ConvertFrom-Json
+    $layout.children[0].content.mod | Should -Be 'files-plus'
+    $layout.children[0].content.props.bare | Should -BeTrue
+    $layout.children[1].content.mod | Should -Be 'changes'
+    $layout.title | Should -Be 'Herdr (files-plus)'
+    $layout.options.gap.set.'4'.x | Should -Be 1
+    Set-HerdrFilesPlusLayout -HerdrHome $herdr | Should -BeFalse
+  }
+
+  It 'follows an updated main' {
+    $null = Set-HerdrFilesPlusLayout -HerdrHome $herdr
+    Set-Content -Path "$herdr\layouts\main.json" -Value '{"content":{"mod":"files"},"new":true}'
+    Set-HerdrFilesPlusLayout -HerdrHome $herdr | Should -BeFalse
+    $layout = Get-Content -Raw "$herdr\layouts\main-files-plus.json" | ConvertFrom-Json
+    $layout.new | Should -BeTrue
+    $layout.content.mod | Should -Be 'files-plus'
+  }
+
+  It 'does nothing before Herdr has written main' {
+    Remove-Item "$herdr\layouts\main.json"
+    Set-HerdrFilesPlusLayout -HerdrHome $herdr | Should -BeFalse
+    "$herdr\layouts\main-files-plus.json" | Should -Not -Exist
+  }
+}
+
+Describe 'Switch-HerdrLayout' {
+  BeforeEach {
+    $herdr = Join-Path $TestDrive ([guid]::NewGuid())
+    $null = New-Item -ItemType File -Force -Path "$herdr\shared.json" -Value '{"layout":"main","":1}'
+    Mock Start-Sleep {}
+  }
+
+  It 'retries until Herdr shows the layout' {
+    $script:calls = 0
+    Mock herdr-app {
+      $script:calls++
+      if ($script:calls -eq 2) { Set-Content "$herdr\shared.json" '{"layout":"mine"}' }
+      $global:LASTEXITCODE = 0
+    }
+    Switch-HerdrLayout -Name mine -HerdrHome $herdr | Should -BeTrue
+    Should -Invoke herdr-app -Times 2 -Exactly
+  }
+
+  It 'gives up when Herdr never shows it, or is not running' {
+    Mock herdr-app { $global:LASTEXITCODE = 0 }
+    Switch-HerdrLayout -Name mine -HerdrHome $herdr -Tries 3 | Should -BeFalse
+    Should -Invoke herdr-app -Times 3 -Exactly
+    Mock herdr-app { $global:LASTEXITCODE = 1 }
+    Switch-HerdrLayout -Name mine -HerdrHome $herdr | Should -BeFalse
+  }
+}
+
+Describe 'Set-HerdrLayouts' {
+  BeforeEach {
+    Mock Set-HerdrMods {}
+    Mock Switch-HerdrLayout { $true }
+    Mock Write-Host {}
+  }
+
+  It 'switches to a new files-plus layout' {
+    Mock Set-HerdrFilesPlusLayout { $true }
+    Set-HerdrLayouts -DotfilesDir 'C:\dots'
+    Should -Invoke Switch-HerdrLayout -Times 1 -Exactly -ParameterFilter {
+      $Name -eq 'main-files-plus'
+    }
+    Should -Invoke Write-Host -Times 0 -Exactly
+  }
+
+  It 'leaves the chosen layout alone once it exists' {
+    Mock Set-HerdrFilesPlusLayout { $false }
+    Set-HerdrLayouts -DotfilesDir 'C:\dots'
+    Should -Invoke Switch-HerdrLayout -Times 0 -Exactly
+  }
+
+  It 'tells the user to pick it when Herdr cannot switch' {
+    Mock Set-HerdrFilesPlusLayout { $true }
+    Mock Switch-HerdrLayout { $false }
+    Set-HerdrLayouts -DotfilesDir 'C:\dots'
+    Should -Invoke Write-Host -Times 1 -Exactly
+  }
+}
+
 Describe 'Write-VimrcWrappers' {
   BeforeEach {
     $script:home_ = Join-Path $TestDrive ([guid]::NewGuid())

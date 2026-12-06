@@ -37,6 +37,7 @@ set_defaults() {
   SKIP_CHSH="${SKIP_CHSH:-0}"
   UNAME_BIN="${UNAME_BIN:-uname}"
   JQ_BIN="${JQ_BIN:-jq}"
+  HERDR_APP_BIN="${HERDR_APP_BIN:-herdr-app}"
 }
 
 write_zsh_wrapper() {
@@ -208,6 +209,55 @@ ensure_herdr_themes() {
   done
 }
 
+# Repo mods are copied, not linked: Herdr skips images from linked mod folders. A copy is
+# replaced only when it differs, since Herdr reloads mods on every write there.
+ensure_herdr_mods() {
+  herdr_dir="${HERDR_APP_HOME:-$CONFIG_DIR/herdr-app}"
+  for mod in "$DOTFILES_DIR/herdr/mods"/*/; do
+    [ -d "$mod" ] || continue
+    mod="${mod%/}"
+    dest="$herdr_dir/mods/$(basename "$mod")"
+    diff -r "$mod" "$dest" >/dev/null 2>&1 && continue
+    mkdir -p "$herdr_dir/mods"
+    rm -rf "$dest"
+    cp -R "$mod" "$dest"
+  done
+}
+
+# main-files-plus is Herdr's shipped main layout with files-plus as the Files panel. Herdr
+# replaces main on update, so each run rebuilds the copy from it. Herdr switches to it only
+# when it is new, so a later switch back to main sticks.
+ensure_herdr_files_plus_layout() {
+  layouts="${HERDR_APP_HOME:-$CONFIG_DIR/herdr-app}/layouts"
+  [ -f "$layouts/main.json" ] || return 0
+  jq_cmd="$JQ_BIN"
+  command -v "$jq_cmd" >/dev/null 2>&1 || jq_cmd="$HOME/.local/bin/jq"
+  dest="$layouts/main-files-plus.json"
+  created=1
+  [ ! -e "$dest" ] || created=0
+  if ! "$jq_cmd" '(.. | objects | select(.mod == "files") | .mod) = "files-plus"
+      | .title = "Herdr (files-plus)"' "$layouts/main.json" > "$dest.tmp" 2>/dev/null; then
+    rm -f "$dest.tmp"
+    return 1
+  fi
+  if cmp -s "$dest.tmp" "$dest"; then rm -f "$dest.tmp"; else mv "$dest.tmp" "$dest"; fi
+  [ "$created" = 1 ] || return 0
+  switch_herdr_layout main-files-plus "$jq_cmd" ||
+    printf '%s\n' 'Herdr: pick the "Herdr (files-plus)" layout with ctrl-shift-l.'
+}
+
+# herdr-app reports ok even for a layout it has not loaded yet, so check the shown layout
+# in shared.json and retry.
+switch_herdr_layout() {
+  shared="${HERDR_APP_HOME:-$CONFIG_DIR/herdr-app}/shared.json"
+  for _ in 1 2 3; do
+    "$HERDR_APP_BIN" "do" layout.switch --name "$1" >/dev/null 2>&1 || return 1
+    [ "$("$2" -r .layout "$shared" 2>/dev/null)" = "$1" ] && return 0
+    sleep 1
+  done
+  return 1
+}
+
 install_terminal_font() (
   case "$("$UNAME_BIN" -s)" in
     Darwin) font_dir="$HOME/Library/Fonts" ;;
@@ -350,6 +400,9 @@ main() {
   ensure_claude_config
   ensure_local_bin
   install_jq || printf '%s\n' 'Warning: could not install jq.' >&2
+  ensure_herdr_mods
+  ensure_herdr_files_plus_layout ||
+    printf '%s\n' 'Warning: could not write the Herdr files-plus layout.' >&2
   ensure_agent_skills
   ensure_antigen
   ensure_login_shell

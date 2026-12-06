@@ -103,11 +103,13 @@ function Write-GhosttyWrapper {
 # Herdr reads themes from ~/.config/herdr-app/themes (HERDR_APP_HOME picks another home).
 # Each repo theme is linked there. File links need Developer Mode (or admin); without it the
 # theme is copied, and the daily update reruns this. Herdr's own themes in that folder stay.
+function Get-HerdrHome {
+  if ($env:HERDR_APP_HOME) { return $env:HERDR_APP_HOME }
+  return (Join-Path $HOME '.config\herdr-app')
+}
+
 function Get-HerdrThemesDir {
-  $herdrHome = if ($env:HERDR_APP_HOME) { $env:HERDR_APP_HOME } else {
-    Join-Path $HOME '.config\herdr-app'
-  }
-  return (Join-Path $herdrHome 'themes')
+  return (Join-Path (Get-HerdrHome) 'themes')
 }
 
 # A seam for tests: throws when this account may not create file links.
@@ -133,6 +135,92 @@ function Set-HerdrThemes {
     } catch {
       [IO.File]::WriteAllText($dest, [IO.File]::ReadAllText($theme.FullName))
     }
+  }
+}
+
+# Repo mods are copied, not linked: Herdr skips images from linked mod folders. A copy is
+# replaced only when it differs, since Herdr reloads mods on every write there.
+function Get-DirectoryDigest {
+  param([Parameter(Mandatory)][string]$Path)
+  if (-not (Test-Path -LiteralPath $Path)) { return '' }
+  $files = Get-ChildItem -LiteralPath $Path -Recurse -File | Sort-Object FullName
+  return ($files | ForEach-Object {
+    $_.FullName.Substring($Path.Length) + ':' + (Get-FileHash -LiteralPath $_.FullName).Hash
+  }) -join "`n"
+}
+
+function Set-HerdrMods {
+  param(
+    [Parameter(Mandatory)][string]$DotfilesDir,
+    [string]$HerdrHome = (Get-HerdrHome)
+  )
+  foreach ($mod in Get-ChildItem -Path (Join-Path $DotfilesDir 'herdr\mods') -Directory) {
+    $dest = Join-Path $HerdrHome "mods\$($mod.Name)"
+    if ((Get-DirectoryDigest $mod.FullName) -eq (Get-DirectoryDigest $dest)) { continue }
+    if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
+    $null = New-Item -ItemType Directory -Force -Path $dest
+    Copy-Item -Path (Join-Path $mod.FullName '*') -Destination $dest -Recurse -Force
+  }
+}
+
+function Set-HerdrModName {
+  param($Node, [string]$From, [string]$To)
+  if ($Node -is [System.Collections.IList]) {
+    foreach ($child in $Node) { Set-HerdrModName $child $From $To }
+  } elseif ($Node -is [pscustomobject]) {
+    foreach ($prop in $Node.PSObject.Properties) {
+      if ($prop.Name -eq 'mod' -and $prop.Value -eq $From) { $prop.Value = $To }
+      else { Set-HerdrModName $prop.Value $From $To }
+    }
+  }
+}
+
+# main-files-plus is Herdr's shipped main layout with files-plus as the Files panel. Herdr
+# replaces main on update, so each run rebuilds the copy from it. Returns $true when created.
+function Set-HerdrFilesPlusLayout {
+  param([string]$HerdrHome = (Get-HerdrHome))
+  $main = Join-Path $HerdrHome 'layouts\main.json'
+  if (-not (Test-Path -LiteralPath $main)) { return $false }
+  $layout = Get-Content -Raw -LiteralPath $main | ConvertFrom-Json
+  Set-HerdrModName $layout 'files' 'files-plus'
+  $layout | Add-Member -Force -NotePropertyName title -NotePropertyValue 'Herdr (files-plus)'
+  $json = $layout | ConvertTo-Json -Depth 100
+  $dest = Join-Path $HerdrHome 'layouts\main-files-plus.json'
+  $created = -not (Test-Path -LiteralPath $dest)
+  if ($created -or (Get-Content -Raw -LiteralPath $dest) -ne $json) {
+    [IO.File]::WriteAllText($dest, $json)
+  }
+  return $created
+}
+
+# herdr-app reports ok even for a layout it has not loaded yet, so this checks the shown
+# layout in shared.json and retries. Piping makes pwsh wait for the GUI-subsystem exe.
+function Switch-HerdrLayout {
+  param(
+    [Parameter(Mandatory)][string]$Name,
+    [string]$HerdrHome = (Get-HerdrHome),
+    [int]$Tries = 5
+  )
+  if (-not (Get-Command herdr-app -ErrorAction SilentlyContinue)) { return $false }
+  for ($i = 0; $i -lt $Tries; $i++) {
+    $null = herdr-app do layout.switch --name $Name 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0) { return $false }
+    Start-Sleep -Milliseconds 500
+    try {
+      $shared = Get-Content -Raw (Join-Path $HerdrHome 'shared.json') | ConvertFrom-Json -AsHashtable
+      if ($shared.layout -eq $Name) { return $true }
+    } catch { }
+  }
+  return $false
+}
+
+# Switches only when the layout is new, so a later switch back to main sticks.
+function Set-HerdrLayouts {
+  param([Parameter(Mandatory)][string]$DotfilesDir)
+  Set-HerdrMods -DotfilesDir $DotfilesDir
+  if (-not (Set-HerdrFilesPlusLayout)) { return }
+  if (-not (Switch-HerdrLayout -Name main-files-plus)) {
+    Write-Host 'Herdr: pick the "Herdr (files-plus)" layout with ctrl-shift-l.'
   }
 }
 
@@ -460,6 +548,7 @@ function Invoke-Setup {
   Write-LocalProfiles
   Write-GhosttyWrapper -ConfigPath (Get-GhosttyConfigPath) -DotfilesDir $DotfilesDir
   Set-HerdrThemes -DotfilesDir $DotfilesDir
+  Set-HerdrLayouts -DotfilesDir $DotfilesDir
   Write-VimrcWrappers -DotfilesDir $DotfilesDir
   Set-GitInclude -DotfilesDir $DotfilesDir
   Set-ClaudeConfig -DotfilesDir $DotfilesDir
