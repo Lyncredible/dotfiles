@@ -100,7 +100,11 @@ Zsh shell, Powerlevel10k, window management, terminal configs.
   with Herdr's theme picker; that choice is per machine.
 - Herdr mods live in `herdr/mods/`; both setups copy them (Herdr skips images from linked mod
   folders), replacing a copy only when it differs. `files-plus` is vendored from
-  jjongkwann/herdr-files-plus (word wrap, Markdown/Mermaid preview), patched to honor `bare`.
+  jjongkwann/herdr-files-plus (word wrap, Markdown/Mermaid preview), patched to honor `bare`
+  and to preview images (PNG, JPEG, GIF incl. animated, ICO, BMP, WebP, TIFF, SVG). Mods get
+  no fs access and `image()` only draws files under the app folder, so `store-image.sh` /
+  `.ps1` copy each one to `data/files-plus/images/<sha1>.<ext>` (the newest 40 are kept); remote
+  files come over `exec` as Base64, up to 6 MiB.
   Setup builds `layouts/main-files-plus.json` from Herdr's shipped `main` (read-only, replaced on
   update) with the Files block swapped and the Dimmed Monokai theme, and switches to it only
   when it first creates it.

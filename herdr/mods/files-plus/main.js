@@ -1,9 +1,12 @@
 // A lazy file browser for the focused pane's folder, with bounded read-only previews.
-// files-plus: wrapped source view, rendered Markdown/HTML previews with Mermaid diagrams, wider language table.
+// files-plus: wrapped source view, rendered Markdown/HTML previews with Mermaid diagrams, image previews
+// (animated GIFs too, also from other machines), wider language table.
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, TextView } from "gpui-base";
 import { spaces, panes, focused, exec, readTextFile, writeTextFile, appHome, watchFolder, theme, settings, window, props } from "herdr";
 import { splitMermaid, renderToFile, colorsFor } from "./mermaid.js";
+import { base64 } from "./base64.js";
+import { IMAGES, loadImage } from "./images.js";
 
 function location() {
   const space = spaces().find(s => s.active), f = focused();
@@ -18,32 +21,15 @@ const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", 
   csharp: "cs", zsh: "zsh", ksh: "bash", mk: "make", el: "lisp", lisp: "lisp", ml: "ocaml", mli: "ocaml", hs: "haskell", rake: "rb", gemspec: "rb" };
 const NAMES = { makefile: "make", gnumakefile: "make", gemfile: "rb", rakefile: "rb", ".zshrc": "zsh", ".zprofile": "zsh", ".zshenv": "zsh",
   ".bashrc": "bash", ".bash_profile": "bash", ".profile": "bash" };
-const PREVIEW = { md: "markdown", markdown: "markdown", mdx: "markdown", html: "html", htm: "html" };
+const PREVIEW = { md: "markdown", markdown: "markdown", mdx: "markdown", html: "html", htm: "html", svg: "image" };
 const extOf = path => { const name = path.split("/").pop(); return name.includes(".") ? name.split(".").pop().toLowerCase() : ""; };
+// Pictures with no text to show; SVG has a Source view.
+const rasterOf = path => IMAGES.has(extOf(path)) && extOf(path) !== "svg";
 const langOf = path => { const name = path.split("/").pop().toLowerCase(), ext = extOf(path); return NAMES[name] ?? LANG[ext] ?? (ext || "txt"); };
 const PER_FOLDER = 500, TOTAL = 5000;
 // Rendered diagrams. Not under mods/: Herdr reloads mods on writes there and skips images from symlinked mod folders.
 const DIAGRAMS = "data/files-plus";
 const OPENER = { macos: ["open", []], linux: ["xdg-open", []], windows: ["explorer.exe", []] };
-
-// UTF-8 → Base64, so a folder name never becomes PowerShell syntax.
-function base64(text) {
-  const bytes = [];
-  for (const ch of text) {
-    let c = ch.codePointAt(0);
-    if (c < 0x80) bytes.push(c);
-    else if (c < 0x800) bytes.push(0xc0 | c >> 6, 0x80 | c & 63);
-    else if (c < 0x10000) bytes.push(0xe0 | c >> 12, 0x80 | c >> 6 & 63, 0x80 | c & 63);
-    else bytes.push(0xf0 | c >> 18, 0x80 | c >> 12 & 63, 0x80 | c >> 6 & 63, 0x80 | c & 63);
-  }
-  const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-  let out = "";
-  for (let i = 0; i < bytes.length; i += 3) {
-    const n = bytes[i] << 16 | (bytes[i + 1] ?? 0) << 8 | (bytes[i + 2] ?? 0);
-    out += A[n >> 18] + A[n >> 12 & 63] + (i + 1 < bytes.length ? A[n >> 6 & 63] : "=") + (i + 2 < bytes.length ? A[n & 63] : "=");
-  }
-  return out;
-}
 
 async function directory(path, on) {
   const windowsDirectory = async () => {
@@ -137,6 +123,7 @@ export default class Files extends View {
         if (!this.current(context)) return;
         this.marks = marks; this.error = null; this.watch(cwd, cx);
         if (this.file && this.raw !== undefined) this.load(cx);
+        if (this.file && IMAGES.has(extOf(this.file))) this.loadPicture(cx);
       } catch (e) { if (this.current(context)) this.error = String(e); }
       finally { if (this.context === context) this.loading = false; cx.notify(); }
     });
@@ -165,9 +152,30 @@ export default class Files extends View {
 
   show(path, cx) {
     this.code?.release(); this.code = null; this.text = null; this.parts = null; this.diagramRun = null; this.raw = undefined;
+    this.picture = null; this.pictureError = null; this.pictureRun = null;
     this.file = path; this.fileError = null;
-    this.mode = path && PREVIEW[extOf(path)] ? "preview" : "source";
-    if (path && cx) this.load(cx);
+    this.mode = path && (PREVIEW[extOf(path)] || IMAGES.has(extOf(path))) ? "preview" : "source";
+    if (path && cx) {
+      if (!rasterOf(path)) this.load(cx);
+      if (IMAGES.has(extOf(path))) this.loadPicture(cx);
+    }
+  }
+
+  // Copies the open image where image() can draw it. Runs again on every refresh, like load().
+  loadPicture(cx) {
+    if (this.pictureRun) return;
+    const path = this.file, context = this.context, root = this.root, on = this.on, run = this.pictureRun = {};
+    cx.spawn(async cx => {
+      try {
+        const picture = await loadImage(`${root}/${path}`, extOf(path), on, this.picture);
+        if (this.file !== path || !this.current(context)) return;
+        if (picture.path !== this.picture?.path) { this.picture = picture; cx.notify(); }
+        this.picture.stamp = picture.stamp;
+        if (this.pictureError) { this.pictureError = null; cx.notify(); }
+      } catch (e) {
+        if (this.file === path && this.current(context)) { this.pictureError = String(e?.message ?? e); cx.notify(); }
+      } finally { if (this.pictureRun === run) this.pictureRun = null; }
+    });
   }
 
   // Reads the open file. Runs again on every refresh, so a file changed on disk updates in place.
@@ -260,8 +268,9 @@ export default class Files extends View {
   }
 
   viewer(t) {
-    if (!this.code) return div().p(12).text_color(t.dim).child(this.fileError || "Loading file…");
     const kind = PREVIEW[extOf(this.file)];
+    if (rasterOf(this.file) || (kind === "image" && this.mode === "preview")) return this.picturePane(t);
+    if (!this.code) return div().p(12).text_color(t.dim).child(this.fileError || "Loading file…");
     if (kind && this.mode === "preview" && this.parts)
       return v_flex().id("files-preview").flex_1().min_h(0).overflow_y_scrollbar().px(16).py(10).gap(10)
         .on_size_change((size, cx) => { if (size.width !== this.previewWidth) { this.previewWidth = size.width; cx.notify(); } })
@@ -272,6 +281,14 @@ export default class Files extends View {
       return div().id("files-preview").flex_1().min_h(0).px(16).py(10)
         .child((kind === "html" ? TextView.html : TextView.markdown)(`preview-${this.file}`, this.text).selectable(true).scrollable(true).size_full());
     return Editor.new(this.code).flex_1().min_h(0);
+  }
+
+  // Shrinks to the pane's width, never grows; small pictures keep their size.
+  picturePane(t) {
+    if (!this.picture) return div().p(12).text_color(this.pictureError ? t.ansi1 : t.dim).child(this.pictureError || "Loading image…");
+    return v_flex().id("files-image").flex_1().min_h(0).overflow_y_scrollbar().p(12).gap(8).items_center()
+      .child(image(this.picture.path).max_w_full().flex_none())
+      .when(Boolean(this.pictureError), el => el.child(div().text_size(11).text_color(t.ansi1).child(this.pictureError)));
   }
 
   diagram(p, i, t) {

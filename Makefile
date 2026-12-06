@@ -6,6 +6,7 @@ SHELLCHECK_FILES = \
 	common.sh \
 	install.sh \
 	setup.sh \
+	herdr/mods/files-plus/store-image.sh \
 	$(wildcard .local/bin/*) \
 	$(wildcard spec/*.sh)
 
