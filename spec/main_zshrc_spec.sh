@@ -411,6 +411,21 @@ STUB
     The file "$TEST_HOME/.claude/.dotfiles-settings.json" should be exist
   End
 
+  It 'merges the Antigravity status line on startup and keeps other settings'
+    mkdir -p "$TEST_HOME/.dotfiles/antigravity" "$TEST_HOME/.gemini/antigravity-cli"
+    ln -s "$(command -v jq)" "$TEST_BIN/jq"
+    cp "$SHELLSPEC_PROJECT_ROOT/antigravity/settings.json" "$TEST_HOME/.dotfiles/antigravity/"
+    settings="$TEST_HOME/.gemini/antigravity-cli/settings.json"
+    printf '%s\n' '{"vimMode":true,"statusLine":{"padding":1}}' > "$settings"
+    When run run_main_eval 'jq -r ".statusLine.type, .vimMode, .statusLine.padding" \
+      "$HOME/.gemini/antigravity-cli/settings.json"'
+    The status should be success
+    The line 1 of output should equal 'command'
+    The line 2 of output should equal 'true'
+    The line 3 of output should equal '1'
+    The file "$TEST_HOME/.gemini/antigravity-cli/.dotfiles-settings.json" should be exist
+  End
+
   It 'creates Codex config from dist when config.toml is missing'
     rm -rf "$TEST_HOME/.codex"
     When run run_main_eval 'test -f "$HOME/.codex/config.toml" && print ok'

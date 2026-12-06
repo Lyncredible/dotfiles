@@ -1,0 +1,6 @@
+{
+  "statusLine": {
+    "type": "command",
+    "command": "cd /d %USERPROFILE%\\.dotfiles\\antigravity && jq --binary -r -f statusline.jq"
+  }
+}

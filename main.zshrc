@@ -143,10 +143,18 @@ configure_terminal_capabilities() {
 }
 
 sync_claude_settings() {
-  merge_claude_settings \
+  merge_dotfiles_json_settings \
     "$HOME/.dotfiles/claude/settings.json" \
     "$HOME/.claude/settings.json" \
     "$HOME/.claude/.dotfiles-settings.json"
+}
+
+sync_antigravity_settings() {
+  local config_dir="$HOME/.gemini/antigravity-cli"
+  merge_dotfiles_json_settings \
+    "$HOME/.dotfiles/antigravity/settings.json" \
+    "$config_dir/settings.json" \
+    "$config_dir/.dotfiles-settings.json"
 }
 
 sync_codex_settings() {
@@ -302,6 +310,7 @@ warn_if_uv_missing
 configure_homebrew
 configure_terminal_capabilities
 sync_claude_settings
+sync_antigravity_settings
 sync_codex_settings
 register_tmux_ssh_hook
 set_terminal_title

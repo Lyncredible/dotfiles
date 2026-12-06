@@ -8,7 +8,8 @@ Multi-platform development environment configuration for macOS, Linux, WSL, and 
 - **Terminal Emulators**: Ghostty and iTerm2 configurations
 - **Keyboard Remapping**: Karabiner-Elements for RDP/remote desktop workflows
 - **Development Tools**: Git, Vim, Tmux configs with nodenv, rbenv, Go, and uv support
-- **AI Integration**: Claude Code configuration with custom instructions and settings
+- **AI Integration**: Claude Code instructions and status lines for Claude Code, Codex,
+  and Antigravity CLI
 - **Agent Skills**: Repo-managed skills installed to `~/.agents/skills`
 - **Auto-Update**: Automatic dotfiles and plugin updates every 24 hours
 - **Non-Destructive**: Preserves local customizations via `~/.zshrc_pre` and `~/.zshrc_post`
@@ -42,6 +43,13 @@ Clone in SSH mode
 ```
 Local changes go in `~\.pwsh_pre.ps1` and `~\.pwsh_post.ps1`. Updates run once a day in a
 hidden process and log to `~\.dotfiles-update-pwsh.log`.
+
+## Antigravity CLI status line
+
+Open a new zsh session on macOS, Linux, or WSL, or run `setup.ps1 -SkipInstall` in PowerShell 7
+on Windows with jq already installed. Then launch `agy` to see the model, reasoning effort,
+working directory, context usage, token counts, quota remaining, and estimated cost when
+Antigravity supplies those values.
 
 ## Testing
 Requires [shellspec](https://shellspec.info/) (`brew install shellspec`).

@@ -240,10 +240,9 @@ function Merge-JsonValue {
   return $Second
 }
 
-# Merge the repo's settings into Claude Code's, only when the repo file changed since the
-# last merge (recorded as a copy in $Applied), so settings changed in Claude Code stick
-# until the repo changes that file. merge_claude_settings in common.sh is the zsh version.
-function Merge-ClaudeSettings {
+# Merge repo-managed JSON once per revision so changes made by the CLI are kept until
+# the repo defaults change. merge_dotfiles_json_settings in common.sh is the zsh version.
+function Merge-DotfilesJsonSettings {
   param(
     [Parameter(Mandatory)][string]$Dist,
     [Parameter(Mandatory)][string]$Settings,
@@ -260,7 +259,7 @@ function Merge-ClaudeSettings {
       $current = [IO.File]::ReadAllText($Settings) | ConvertFrom-Json -AsHashtable
       $repo = $distText | ConvertFrom-Json -AsHashtable
     } catch {
-      Write-Warning "Not merging Claude settings: $_"
+      Write-Warning "Could not merge settings at ${Settings}: $_"
       return
     }
     if ($null -eq $current) { $current = [ordered]@{} }
@@ -308,9 +307,21 @@ function Set-ClaudeConfig {
   }
   # One junction per skill: skills\ also holds the ones Claude Code syncs from claude.ai.
   Set-SkillLinks -DotfilesDir $DotfilesDir -SkillsDir (Join-Path $ClaudeDir 'skills')
-  Merge-ClaudeSettings -Dist (Join-Path $DotfilesDir 'claude\settings.json') `
+  Merge-DotfilesJsonSettings -Dist (Join-Path $DotfilesDir 'claude\settings.json') `
     -Settings (Join-Path $ClaudeDir 'settings.json') `
     -Applied (Join-Path $ClaudeDir '.dotfiles-settings.json')
+}
+
+function Set-AntigravityConfig {
+  param(
+    [Parameter(Mandatory)][string]$DotfilesDir,
+    [string]$ConfigDir = (Join-Path $HOME '.gemini\antigravity-cli')
+  )
+  $dist = Join-Path $DotfilesDir 'antigravity\settings.windows.json'
+  if (-not (Test-Path -LiteralPath $dist)) { return }
+  $null = New-Item -ItemType Directory -Force -Path $ConfigDir
+  Merge-DotfilesJsonSettings -Dist $dist -Settings (Join-Path $ConfigDir 'settings.json') `
+    -Applied (Join-Path $ConfigDir '.dotfiles-settings.json')
 }
 
 function Get-StartupShortcutPath {
@@ -452,6 +463,7 @@ function Invoke-Setup {
   Write-VimrcWrappers -DotfilesDir $DotfilesDir
   Set-GitInclude -DotfilesDir $DotfilesDir
   Set-ClaudeConfig -DotfilesDir $DotfilesDir
+  Set-AntigravityConfig -DotfilesDir $DotfilesDir
   Set-AgentSkills -DotfilesDir $DotfilesDir
   Sync-DotfilesCodexSettings -DotfilesDir $DotfilesDir
   # No core.hooksPath here: hooks/pre-push runs `make check`, which needs make and shellspec.

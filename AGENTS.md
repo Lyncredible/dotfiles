@@ -147,8 +147,9 @@ Zsh shell, Powerlevel10k, window management, terminal configs.
   - `claude/settings.json` is merged into `~/.claude/settings.json`, which Claude Code also
     writes. Repo keys win, lists are combined, local-only keys stay. It only merges when the
     repo file changed since the last merge (copy kept in `~/.claude/.dotfiles-settings.json`),
-    so `/config` changes stick until then. zsh merges at startup (`merge_claude_settings`);
-    `setup.ps1` merges on Windows (`Merge-ClaudeSettings`).
+    so `/config` changes stick until then. zsh merges at startup
+    (`merge_dotfiles_json_settings`); `setup.ps1` merges on Windows
+    (`Merge-DotfilesJsonSettings`).
 - `/.claude/` is gitignored: the old link target, and this repo's project-local settings.
 
 ## Codex
@@ -158,6 +159,13 @@ Zsh shell, Powerlevel10k, window management, terminal configs.
   alone. Keep managed values on a single line. zsh merges at startup (`merge_codex_settings`).
   Windows merges at PowerShell startup, setup, and after a successful scheduled update
   (`Sync-DotfilesCodexSettings`).
+
+## Antigravity CLI
+
+- `antigravity/settings.json` and `antigravity/settings.windows.json` configure the
+  `agy` status line in `~/.gemini/antigravity-cli/settings.json`. zsh merges at startup
+  and `setup.ps1` merges on Windows. Both use the Claude Code merge policy.
+- Both commands run `antigravity/statusline.jq` using the jq installed by setup.
 
 ## Agent Skills
 

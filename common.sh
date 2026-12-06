@@ -58,7 +58,7 @@ write_retry_timestamp() {
 # Deep-merge two JSON files: objects merge key by key, the second file's values win, and
 # lists are combined (the second file's new items appended, duplicates dropped), so a
 # repo-managed permission list can't erase rules added on one machine.
-# setup.ps1's Merge-ClaudeSettings does the same on Windows.
+# setup.ps1's Merge-DotfilesJsonSettings does the same on Windows.
 merge_json_prefer_second() {
   # $a and $b are value parameters: filter parameters would be evaluated against the
   # reduce's accumulator instead of the two documents.
@@ -73,25 +73,23 @@ merge_json_prefer_second() {
     deepmerge(.[0]; .[1])' "$1" "$2" 2>/dev/null
 }
 
-# Merge the repo's claude/settings.json into ~/.claude/settings.json, which Claude Code also
-# writes (/config, /model, plugin installs). Only runs when the repo file changed since the
-# last merge, recorded as a copy in $3, so a setting changed in Claude Code sticks until the
-# repo changes that file. Repo keys win; local-only keys are kept.
-# Args: $1 = repo settings, $2 = Claude Code settings, $3 = copy of the last merged repo file
-merge_claude_settings() {
-  local claude_dist="$1"
-  local claude_settings="$2"
-  local claude_applied="$3"
-  if [[ ! -f "$claude_dist" ]]; then
+# Merge repo-managed JSON once per revision so changes made by the CLI are kept until
+# the repo defaults change. Repo keys win; local-only keys are kept.
+# Args: $1 = repo settings, $2 = CLI settings, $3 = copy of the last merged repo file
+merge_dotfiles_json_settings() {
+  local dist="$1"
+  local settings="$2"
+  local applied="$3"
+  if [[ ! -f "$dist" ]]; then
     return 0
   fi
-  if [[ -f "$claude_applied" ]] && "$CMP_BIN" -s "$claude_dist" "$claude_applied"; then
+  if [[ -f "$applied" ]] && "$CMP_BIN" -s "$dist" "$applied"; then
     return 0
   fi
 
-  "$MKDIR_BIN" -p "${claude_settings:h}"
-  if [[ ! -f "$claude_settings" ]]; then
-    "$CP_BIN" "$claude_dist" "$claude_settings" && "$CP_BIN" "$claude_dist" "$claude_applied"
+  "$MKDIR_BIN" -p "${settings:h}"
+  if [[ ! -f "$settings" ]]; then
+    "$CP_BIN" "$dist" "$settings" && "$CP_BIN" "$dist" "$applied"
     return 0
   fi
 
@@ -100,10 +98,10 @@ merge_claude_settings() {
   fi
 
   local merged
-  merged=$(merge_json_prefer_second "$claude_settings" "$claude_dist")
+  merged=$(merge_json_prefer_second "$settings" "$dist")
   if [[ -n "$merged" ]]; then
-    printf '%s\n' "$merged" > "$claude_settings"
-    "$CP_BIN" "$claude_dist" "$claude_applied"
+    printf '%s\n' "$merged" > "$settings"
+    "$CP_BIN" "$dist" "$applied"
   fi
 }
 

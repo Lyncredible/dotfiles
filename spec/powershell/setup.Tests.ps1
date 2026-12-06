@@ -312,7 +312,7 @@ Describe 'Set-GitInclude' {
   }
 }
 
-Describe 'Merge-ClaudeSettings' {
+Describe 'Merge-DotfilesJsonSettings' {
   BeforeEach {
     $script:dir = Join-Path $TestDrive ([guid]::NewGuid())
     $null = New-Item -ItemType Directory -Path $dir
@@ -320,7 +320,7 @@ Describe 'Merge-ClaudeSettings' {
     $script:settings = Join-Path $dir 'settings.json'
     $script:applied = Join-Path $dir 'applied.json'
     function Invoke-Merge {
-      Merge-ClaudeSettings -Dist $dist -Settings $settings -Applied $applied
+      Merge-DotfilesJsonSettings -Dist $dist -Settings $settings -Applied $applied
     }
     function Read-Settings { [IO.File]::ReadAllText($settings) | ConvertFrom-Json -AsHashtable }
   }
@@ -437,6 +437,28 @@ Describe 'Set-ClaudeConfig' {
     Set-ClaudeConfig -DotfilesDir $dots -ClaudeDir $claude
     { Set-ClaudeConfig -DotfilesDir $dots -ClaudeDir $claude } | Should -Not -Throw
     Get-ChildItem $claude -Filter '*.bak' | Should -BeNullOrEmpty
+  }
+}
+
+Describe 'Set-AntigravityConfig' {
+  It 'merges the native Windows command and preserves local edits on a second run' {
+    $repo = Resolve-Path (Join-Path $PSScriptRoot '..\..') | Select-Object -ExpandProperty Path
+    $configDir = Join-Path $TestDrive 'agy config'
+    $null = New-Item -ItemType Directory -Path $configDir
+    $settings = Join-Path $configDir 'settings.json'
+    Set-Content -LiteralPath $settings -Value '{"vimMode":true,"statusLine":{"padding":1}}'
+
+    Set-AntigravityConfig -DotfilesDir $repo -ConfigDir $configDir
+    $merged = [IO.File]::ReadAllText($settings) | ConvertFrom-Json -AsHashtable
+    $merged.vimMode | Should -BeTrue
+    $merged.statusLine.padding | Should -Be 1
+    $merged.statusLine.command | Should -Be (
+      'cd /d %USERPROFILE%\.dotfiles\antigravity && jq --binary -r -f statusline.jq')
+
+    $merged.statusLine.enabled = $false
+    $merged | ConvertTo-Json | Set-Content -LiteralPath $settings
+    Set-AntigravityConfig -DotfilesDir $repo -ConfigDir $configDir
+    ([IO.File]::ReadAllText($settings) | ConvertFrom-Json).statusLine.enabled | Should -BeFalse
   }
 }
 
