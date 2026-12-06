@@ -240,6 +240,8 @@ Describe 'Set-HerdrFilesPlusLayout' {
     $layout.children[0].content.props.bare | Should -BeTrue
     $layout.children[1].content.mod | Should -Be 'changes'
     $layout.title | Should -Be 'Herdr (files-plus)'
+    $layout.theme.dark | Should -Be 'dimmed-monokai'
+    $layout.theme.light | Should -Be 'paper'
     $layout.options.gap.set.'4'.x | Should -Be 1
     Set-HerdrFilesPlusLayout -HerdrHome $herdr | Should -BeFalse
   }

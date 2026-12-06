@@ -224,9 +224,10 @@ ensure_herdr_mods() {
   done
 }
 
-# main-files-plus is Herdr's shipped main layout with files-plus as the Files panel. Herdr
-# replaces main on update, so each run rebuilds the copy from it. Herdr switches to it only
-# when it is new, so a later switch back to main sticks.
+# main-files-plus is Herdr's shipped main layout with files-plus as the Files panel and the
+# Dimmed Monokai theme (the picker still overrides it). Herdr replaces main on update, so each
+# run rebuilds the copy from it. Herdr switches to it only when it is new, so a later switch
+# back to main sticks.
 ensure_herdr_files_plus_layout() {
   layouts="${HERDR_APP_HOME:-$CONFIG_DIR/herdr-app}/layouts"
   [ -f "$layouts/main.json" ] || return 0
@@ -236,7 +237,8 @@ ensure_herdr_files_plus_layout() {
   created=1
   [ ! -e "$dest" ] || created=0
   if ! "$jq_cmd" '(.. | objects | select(.mod == "files") | .mod) = "files-plus"
-      | .title = "Herdr (files-plus)"' "$layouts/main.json" > "$dest.tmp" 2>/dev/null; then
+      | .title = "Herdr (files-plus)" | .theme = {light: "paper", dark: "dimmed-monokai"}
+      ' "$layouts/main.json" > "$dest.tmp" 2>/dev/null; then
     rm -f "$dest.tmp"
     return 1
   fi

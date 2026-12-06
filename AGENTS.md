@@ -102,7 +102,8 @@ Zsh shell, Powerlevel10k, window management, terminal configs.
   folders), replacing a copy only when it differs. `files-plus` is vendored from
   jjongkwann/herdr-files-plus (word wrap, Markdown/Mermaid preview), patched to honor `bare`.
   Setup builds `layouts/main-files-plus.json` from Herdr's shipped `main` (read-only, replaced on
-  update) with the Files block swapped, and switches to it only when it first creates it.
+  update) with the Files block swapped and the Dimmed Monokai theme, and switches to it only
+  when it first creates it.
 - `~/.vimrc` (Git for Windows' Vim) and `~/_vimrc` (native Vim) are generated files that source
   the repo `.vimrc`, then `~/.vimrc_local`; links would need admin or Developer Mode.
 - AutoHotkey (`init.ahk`) is installed with winget and run at logon from a Startup-folder

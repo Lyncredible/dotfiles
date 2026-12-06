@@ -624,6 +624,8 @@ STUB
       should equal '["files-plus","changes"]'
     The value "$(jq -r .title "$herdr/layouts/main-files-plus.json")" \
       should equal 'Herdr (files-plus)'
+    The value "$(jq -c .theme "$herdr/layouts/main-files-plus.json")" \
+      should equal '{"light":"paper","dark":"dimmed-monokai"}'
   End
 
   It 'rebuilds the files-plus layout when Herdr updates main'

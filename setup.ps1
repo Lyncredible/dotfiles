@@ -175,8 +175,9 @@ function Set-HerdrModName {
   }
 }
 
-# main-files-plus is Herdr's shipped main layout with files-plus as the Files panel. Herdr
-# replaces main on update, so each run rebuilds the copy from it. Returns $true when created.
+# main-files-plus is Herdr's shipped main layout with files-plus as the Files panel and the
+# Dimmed Monokai theme (the picker still overrides it). Herdr replaces main on update, so each
+# run rebuilds the copy from it. Returns $true when created.
 function Set-HerdrFilesPlusLayout {
   param([string]$HerdrHome = (Get-HerdrHome))
   $main = Join-Path $HerdrHome 'layouts\main.json'
@@ -184,6 +185,8 @@ function Set-HerdrFilesPlusLayout {
   $layout = Get-Content -Raw -LiteralPath $main | ConvertFrom-Json
   Set-HerdrModName $layout 'files' 'files-plus'
   $layout | Add-Member -Force -NotePropertyName title -NotePropertyValue 'Herdr (files-plus)'
+  $theme = [ordered]@{ light = 'paper'; dark = 'dimmed-monokai' }
+  $layout | Add-Member -Force -NotePropertyName theme -NotePropertyValue $theme
   $json = $layout | ConvertTo-Json -Depth 100
   $dest = Join-Path $HerdrHome 'layouts\main-files-plus.json'
   $created = -not (Test-Path -LiteralPath $dest)
