@@ -263,6 +263,15 @@ Describe 'Set-HerdrFilesPlusLayout' {
 }
 
 Describe 'Switch-HerdrLayout' {
+  BeforeAll {
+    # Pester mocks only commands that exist; CI has no Herdr.
+    if (-not (Get-Command herdr-app -ErrorAction SilentlyContinue)) {
+      function global:herdr-app { }
+      $script:stubHerdr = $true
+    }
+  }
+  AfterAll { if ($script:stubHerdr) { Remove-Item Function:\herdr-app } }
+
   BeforeEach {
     $herdr = Join-Path $TestDrive ([guid]::NewGuid())
     $null = New-Item -ItemType File -Force -Path "$herdr\shared.json" -Value '{"layout":"main","":1}'

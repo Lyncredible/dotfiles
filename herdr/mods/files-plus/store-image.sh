@@ -19,8 +19,9 @@ fi
 if [ "$4" = decode ]; then
   trap 'rm -f "$temp" "$src"' EXIT
   mkdir -p "$dir"
-  # macOS before 13 spells it -D.
-  if ! base64 -d < "$src" > "$temp" 2>/dev/null && ! base64 -D < "$src" > "$temp" 2>/dev/null
+  # macOS's base64 skips characters it doesn't know instead of failing. Before 13 it spells -d -D.
+  if LC_ALL=C grep -q '[^A-Za-z0-9+/=]' "$src" ||
+    { ! base64 -d < "$src" > "$temp" 2>/dev/null && ! base64 -D < "$src" > "$temp" 2>/dev/null; }
   then
     echo 'Cannot decode the image' >&2
     exit 1
