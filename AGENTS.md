@@ -177,6 +177,13 @@ Zsh shell, Powerlevel10k, window management, terminal configs.
   and `setup.ps1` merges on Windows. Both use the Claude Code merge policy.
 - Both commands run `antigravity/statusline.jq` using the jq installed by setup.
 
+## OpenCode
+
+- `opencode/cli.json` (TUI settings: the sidebar is hidden) is merged into
+  `~/.config/opencode/cli.json` (`$XDG_CONFIG_HOME` on Unix) with the Claude Code merge
+  policy. zsh merges at startup (`sync_opencode_settings`); `setup.ps1` on Windows
+  (`Set-OpenCodeConfig`). The footer already shows context usage.
+
 ## Agent Skills
 
 - Skills live in `.agents/skills/` and are installed to `~/.agents/skills`.

@@ -9,7 +9,7 @@ Multi-platform development environment configuration for macOS, Linux, WSL, and 
 - **Keyboard Remapping**: Karabiner-Elements for RDP/remote desktop workflows
 - **Development Tools**: Git, Vim, Tmux configs with nodenv, rbenv, Go, and uv support
 - **AI Integration**: Claude Code instructions and status lines for Claude Code, Codex,
-  and Antigravity CLI
+  and Antigravity CLI; OpenCode TUI settings
 - **Agent Skills**: Repo-managed skills installed to `~/.agents/skills`
 - **Auto-Update**: Automatic dotfiles and plugin updates every 24 hours
 - **Non-Destructive**: Preserves local customizations via `~/.zshrc_pre` and `~/.zshrc_post`

@@ -594,6 +594,26 @@ Describe 'Set-AntigravityConfig' {
   }
 }
 
+Describe 'Set-OpenCodeConfig' {
+  It 'hides the sidebar and preserves local edits on a second run' {
+    $repo = Resolve-Path (Join-Path $PSScriptRoot '..\..') | Select-Object -ExpandProperty Path
+    $configDir = Join-Path $TestDrive 'opencode config'
+    $null = New-Item -ItemType Directory -Path $configDir
+    $settings = Join-Path $configDir 'cli.json'
+    Set-Content -LiteralPath $settings -Value '{"animations":true,"session":{"sidebar":"auto"}}'
+
+    Set-OpenCodeConfig -DotfilesDir $repo -ConfigDir $configDir
+    $merged = [IO.File]::ReadAllText($settings) | ConvertFrom-Json -AsHashtable
+    $merged.animations | Should -BeTrue
+    $merged.session.sidebar | Should -Be 'hide'
+
+    $merged.session.sidebar = 'auto'
+    $merged | ConvertTo-Json | Set-Content -LiteralPath $settings
+    Set-OpenCodeConfig -DotfilesDir $repo -ConfigDir $configDir
+    ([IO.File]::ReadAllText($settings) | ConvertFrom-Json).session.sidebar | Should -Be 'auto'
+  }
+}
+
 Describe 'Set-AgentSkills' {
   BeforeEach {
     $script:root = Join-Path $TestDrive ([guid]::NewGuid())

@@ -415,6 +415,19 @@ function Set-AntigravityConfig {
     -Applied (Join-Path $ConfigDir '.dotfiles-settings.json')
 }
 
+# OpenCode reads ~/.config/opencode on Windows too.
+function Set-OpenCodeConfig {
+  param(
+    [Parameter(Mandatory)][string]$DotfilesDir,
+    [string]$ConfigDir = (Join-Path $HOME '.config\opencode')
+  )
+  $dist = Join-Path $DotfilesDir 'opencode\cli.json'
+  if (-not (Test-Path -LiteralPath $dist)) { return }
+  $null = New-Item -ItemType Directory -Force -Path $ConfigDir
+  Merge-DotfilesJsonSettings -Dist $dist -Settings (Join-Path $ConfigDir 'cli.json') `
+    -Applied (Join-Path $ConfigDir '.dotfiles-cli.json')
+}
+
 function Get-StartupShortcutPath {
   return (Join-Path ([Environment]::GetFolderPath('Startup')) 'init.ahk.lnk')
 }
@@ -556,6 +569,7 @@ function Invoke-Setup {
   Set-GitInclude -DotfilesDir $DotfilesDir
   Set-ClaudeConfig -DotfilesDir $DotfilesDir
   Set-AntigravityConfig -DotfilesDir $DotfilesDir
+  Set-OpenCodeConfig -DotfilesDir $DotfilesDir
   Set-AgentSkills -DotfilesDir $DotfilesDir
   Sync-DotfilesCodexSettings -DotfilesDir $DotfilesDir
   # No core.hooksPath here: hooks/pre-push runs `make check`, which needs make and shellspec.

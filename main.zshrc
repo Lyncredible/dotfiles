@@ -157,6 +157,14 @@ sync_antigravity_settings() {
     "$config_dir/.dotfiles-settings.json"
 }
 
+sync_opencode_settings() {
+  local config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
+  merge_dotfiles_json_settings \
+    "$HOME/.dotfiles/opencode/cli.json" \
+    "$config_dir/cli.json" \
+    "$config_dir/.dotfiles-cli.json"
+}
+
 sync_codex_settings() {
   merge_codex_settings \
     "$HOME/.dotfiles/.codex/config.toml.dist" \
@@ -311,6 +319,7 @@ configure_homebrew
 configure_terminal_capabilities
 sync_claude_settings
 sync_antigravity_settings
+sync_opencode_settings
 sync_codex_settings
 register_tmux_ssh_hook
 set_terminal_title

@@ -139,6 +139,7 @@ cleanup() {
 
 run_main_eval() {
   HOME="$TEST_HOME" \
+  XDG_CONFIG_HOME="$TEST_HOME/.config" \
   PATH="$TEST_PATH" \
   DOTFILES_UPDATED="${TEST_RUN_DOTFILES_UPDATED:-0}" \
   NO_UV="${TEST_RUN_NO_UV:-true}" \
@@ -424,6 +425,21 @@ STUB
     The line 2 of output should equal 'true'
     The line 3 of output should equal '1'
     The file "$TEST_HOME/.gemini/antigravity-cli/.dotfiles-settings.json" should be exist
+  End
+
+  It 'merges the OpenCode CLI settings on startup and keeps other settings'
+    mkdir -p "$TEST_HOME/.dotfiles/opencode" "$TEST_HOME/.config/opencode"
+    ln -s "$(command -v jq)" "$TEST_BIN/jq"
+    cp "$SHELLSPEC_PROJECT_ROOT/opencode/cli.json" "$TEST_HOME/.dotfiles/opencode/"
+    printf '%s\n' '{"animations":true,"session":{"sidebar":"auto","scrollbar":false}}' \
+      > "$TEST_HOME/.config/opencode/cli.json"
+    When run run_main_eval 'jq -r ".session.sidebar, .animations, .session.scrollbar" \
+      "$HOME/.config/opencode/cli.json"'
+    The status should be success
+    The line 1 of output should equal 'hide'
+    The line 2 of output should equal 'true'
+    The line 3 of output should equal 'false'
+    The file "$TEST_HOME/.config/opencode/.dotfiles-cli.json" should be exist
   End
 
   It 'creates Codex config from dist when config.toml is missing'
