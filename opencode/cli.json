@@ -3,5 +3,8 @@
   "session": {
     "sidebar": "hide",
     "tps": true
-  }
+  },
+  "plugins": [
+    "opencode-token-metrics"
+  ]
 }

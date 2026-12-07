@@ -600,12 +600,14 @@ Describe 'Set-OpenCodeConfig' {
     $configDir = Join-Path $TestDrive 'opencode config'
     $null = New-Item -ItemType Directory -Path $configDir
     $settings = Join-Path $configDir 'cli.json'
-    Set-Content -LiteralPath $settings -Value '{"animations":true,"session":{"sidebar":"auto"}}'
+    Set-Content -LiteralPath $settings `
+      -Value '{"animations":true,"session":{"sidebar":"auto"},"plugins":["local-plugin"]}'
 
     Set-OpenCodeConfig -DotfilesDir $repo -ConfigDir $configDir
     $merged = [IO.File]::ReadAllText($settings) | ConvertFrom-Json -AsHashtable
     $merged.animations | Should -BeTrue
     $merged.session.sidebar | Should -Be 'hide'
+    $merged.plugins | Should -Be @('local-plugin', 'opencode-token-metrics')
 
     $merged.session.sidebar = 'auto'
     $merged | ConvertTo-Json | Set-Content -LiteralPath $settings
