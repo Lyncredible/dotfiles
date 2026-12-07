@@ -227,7 +227,46 @@ ensure_herdr_mods() {
 # main-files-plus is Herdr's shipped main layout with files-plus as the Files panel and the
 # Dimmed Monokai theme (the picker still overrides it). Herdr replaces main on update, so each
 # run rebuilds the copy from it. Herdr switches to it only when it is new, so a later switch
-# back to main sticks.
+# sheet-tabs-plus is Herdr's shipped sheet-tabs plus title-bar items (herdr/sheet-tabs-plus/
+# title-bar.js) left of Files/Changes. Built only while <herdr home>/title-bar-items exists, and
+# on every run since Herdr replaces sheet-tabs on update. Fails if the patch points moved.
+ensure_herdr_sheet_tabs_plus() {
+  herdr_dir="${HERDR_APP_HOME:-$CONFIG_DIR/herdr-app}"
+  plus_src="$herdr_dir/mods/sheet-tabs"
+  plus_dest="$herdr_dir/mods/sheet-tabs-plus"
+  plus_tmp="$herdr_dir/.sheet-tabs-plus.tmp"
+  [ -f "$herdr_dir/title-bar-items" ] && [ -f "$plus_src/main.js" ] || return 1
+  rm -rf "$plus_tmp"
+  cp -R "$plus_src" "$plus_tmp"
+  cp "$DOTFILES_DIR/herdr/sheet-tabs-plus/title-bar.js" "$plus_tmp/title-bar.js"
+  if ! awk '
+      /from "\.\/sidebar\.js";$/ && !a {
+        print; print "import { startTitleBar, titleBarItems } from \"./title-bar.js\";"; a = 1; next
+      }
+      /^  init\(\) \{$/ && !b {
+        print "  init(_props, cx) {"; print "    startTitleBar(this, cx);"; b = 1; next
+      }
+      /^ *\.when\(panelIcons && enabled\.includes\("files"\)/ && !c {
+        match($0, /^ */); print substr($0, 1, RLENGTH) ".child(titleBarItems(this, t))"; c = 1
+      }
+      { print }
+      END { exit !(a && b && c) }' "$plus_src/main.js" > "$plus_tmp/main.js"; then
+    rm -rf "$plus_tmp"
+    printf '%s\n' 'Warning: Herdr sheet-tabs changed; title-bar items are off.' >&2
+    return 1
+  fi
+  if diff -r "$plus_tmp" "$plus_dest" >/dev/null 2>&1; then
+    rm -rf "$plus_tmp"
+  else
+    rm -rf "$plus_dest"
+    mv "$plus_tmp" "$plus_dest"
+  fi
+}
+
+# main-files-plus is Herdr's shipped main layout with files-plus as the Files panel and the
+# Dimmed Monokai theme (the picker still overrides it). Herdr replaces main on update, so each
+# run rebuilds the copy from it. Herdr switches to it only when it is new, so a later switch
+# back to main sticks. It uses sheet-tabs-plus for the tab bar when that builds.
 ensure_herdr_files_plus_layout() {
   layouts="${HERDR_APP_HOME:-$CONFIG_DIR/herdr-app}/layouts"
   [ -f "$layouts/main.json" ] || return 0
@@ -236,7 +275,11 @@ ensure_herdr_files_plus_layout() {
   dest="$layouts/main-files-plus.json"
   created=1
   [ ! -e "$dest" ] || created=0
-  if ! "$jq_cmd" '(.. | objects | select(.mod == "files") | .mod) = "files-plus"
+  tabs=sheet-tabs
+  if ensure_herdr_sheet_tabs_plus; then tabs=sheet-tabs-plus; fi
+  # shellcheck disable=SC2016 # $tabs is a jq variable
+  if ! "$jq_cmd" --arg tabs "$tabs" '(.. | objects | select(.mod == "files") | .mod) = "files-plus"
+      | (.. | objects | select(.mod == "sheet-tabs") | .mod) = $tabs
       | .title = "Herdr (files-plus)" | .theme = {light: "paper", dark: "dimmed-monokai"}
       ' "$layouts/main.json" > "$dest.tmp" 2>/dev/null; then
     rm -f "$dest.tmp"

@@ -638,6 +638,57 @@ STUB
       should equal '[true,"files-plus"]'
   End
 
+  sheet_tabs_fixture() {
+    herdr_layout_fixture
+    mkdir -p "$herdr/mods/sheet-tabs" "$TEST_DOTFILES_DIR/herdr/sheet-tabs-plus"
+    echo 'items' > "$TEST_DOTFILES_DIR/herdr/sheet-tabs-plus/title-bar.js"
+    echo 'x' > "$herdr/mods/sheet-tabs/sidebar.js"
+    printf '%s\n' 'import { a } from "./sidebar.js";' 'class Tabs {' '  init() {' '  }' \
+      '      .child(h_flex()' '        .when(panelIcons && enabled.includes("files"), el => el)' \
+      > "$herdr/mods/sheet-tabs/main.js"
+    echo '{"children":[{"id":"tabs","content":{"mod":"sheet-tabs"}}]}' \
+      > "$herdr/layouts/main.json"
+  }
+
+  It 'builds sheet-tabs-plus and uses it while title-bar-items exists'
+    sheet_tabs_fixture
+    echo '600 echo hi' > "$herdr/title-bar-items"
+    When run run_setup
+    The status should be success
+    The contents of file "$herdr/mods/sheet-tabs-plus/main.js" should equal "$(printf '%s\n' \
+      'import { a } from "./sidebar.js";' \
+      'import { startTitleBar, titleBarItems } from "./title-bar.js";' 'class Tabs {' \
+      '  init(_props, cx) {' '    startTitleBar(this, cx);' '  }' '      .child(h_flex()' \
+      '        .child(titleBarItems(this, t))' \
+      '        .when(panelIcons && enabled.includes("files"), el => el)')"
+    The contents of file "$herdr/mods/sheet-tabs-plus/title-bar.js" should equal 'items'
+    The contents of file "$herdr/mods/sheet-tabs-plus/sidebar.js" should equal 'x'
+    The value "$(jq -r '.children[0].content.mod' "$herdr/layouts/main-files-plus.json")" \
+      should equal 'sheet-tabs-plus'
+    The path "$herdr/.sheet-tabs-plus.tmp" should not be exist
+  End
+
+  It 'keeps the shipped sheet-tabs without title-bar-items'
+    sheet_tabs_fixture
+    When run run_setup
+    The status should be success
+    The path "$herdr/mods/sheet-tabs-plus" should not be exist
+    The value "$(jq -r '.children[0].content.mod' "$herdr/layouts/main-files-plus.json")" \
+      should equal 'sheet-tabs'
+  End
+
+  It 'falls back to sheet-tabs when Herdr moved the patch points'
+    sheet_tabs_fixture
+    echo '600 echo hi' > "$herdr/title-bar-items"
+    echo 'class Tabs {}' > "$herdr/mods/sheet-tabs/main.js"
+    When run run_setup
+    The status should be success
+    The stderr should include 'title-bar items are off'
+    The path "$herdr/.sheet-tabs-plus.tmp" should not be exist
+    The value "$(jq -r '.children[0].content.mod' "$herdr/layouts/main-files-plus.json")" \
+      should equal 'sheet-tabs'
+  End
+
   It 'skips the files-plus layout before Herdr has run'
     TEST_JQ_BIN="$(command -v jq)"
     mkdir -p "$TEST_ANTIGEN_DIR"
