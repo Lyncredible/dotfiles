@@ -179,7 +179,7 @@ Zsh shell, Powerlevel10k, window management, terminal configs.
 
 ## OpenCode
 
-- `opencode/cli.json` (TUI settings: the sidebar is hidden) is merged into
+- `opencode/cli.json` (TUI settings: sidebar hidden, tokens per second shown) is merged into
   `~/.config/opencode/cli.json` (`$XDG_CONFIG_HOME` on Unix) with the Claude Code merge
   policy. zsh merges at startup (`sync_opencode_settings`); `setup.ps1` on Windows
   (`Set-OpenCodeConfig`). The footer already shows context usage.
