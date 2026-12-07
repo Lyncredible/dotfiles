@@ -112,7 +112,9 @@ Zsh shell, Powerlevel10k, window management, terminal configs.
   written by machine-local config), setup builds `mods/sheet-tabs-plus` from Herdr's shipped
   `sheet-tabs` plus `herdr/sheet-tabs-plus/title-bar.js` and the layout uses it. An awk patch
   adds three hooks; if they no longer match, setup warns and keeps `sheet-tabs`. Each command
-  prints text or `{segments: [{text, color}], tooltip, open}` JSON, shown left of Files/Changes.
+  prints text or `{segments: [{text, color}], tooltip, open, detail, note}` JSON, shown left of
+  Files/Changes. `detail` sections (header, note, row columns, bar chart) show on hover in the
+  `title-bar-detail` popup mod, which sizes to its content and closes when the pointer leaves.
 - `~/.vimrc` (Git for Windows' Vim) and `~/_vimrc` (native Vim) are generated files that source
   the repo `.vimrc`, then `~/.vimrc_local`; links would need admin or Developer Mode.
 - AutoHotkey (`init.ahk`) is installed with winget and run at logon from a Startup-folder

@@ -1,13 +1,18 @@
 // Title-bar items for sheet-tabs-plus, which setup.sh builds from Herdr's shipped sheet-tabs.
 // <herdr home>/title-bar-items: one `<seconds> <command>` per line (`#` comments). Each command
 // runs through /bin/sh; its stdout is plain text (last line) or JSON
-// `{"segments": [{"text": "...", "color": "<theme color>"}], "tooltip": "...", "open": "<url>"}`.
-// Items show left of the Files/Changes buttons, in file order.
+// `{"segments": [{"text": "...", "color": "<theme color>"}], "tooltip": "...", "open": "<url>",
+//   "detail": [...], "note": "..."}`. `detail` sections (see mods/title-bar-detail) show in a
+// hover card instead of the tooltip. Items show left of the Files/Changes buttons, in file order.
 import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { exec, appHome, checking, readTextFile, window } from "herdr";
+import { exec, appHome, checking, readTextFile, window, openOverlay, closeOverlay, shared }
+  from "herdr";
 
 const TICK_MS = 15000;
+const CARD_WIDTH = 420;
+const OPEN_DELAY_MS = 400;
+const CLOSE_DELAY_MS = 250;
 
 export function parseItems(text) {
   return (text ?? "").split("\n").map(line => line.trim())
@@ -29,12 +34,15 @@ export function parseOutput(stdout) {
         segments,
         tooltip: typeof value.tooltip === "string" ? value.tooltip : null,
         open: typeof value.open === "string" ? value.open : null,
+        detail: Array.isArray(value.detail) ? value.detail : null,
+        note: typeof value.note === "string" ? value.note : null,
       };
     }
   } catch {
     // Plain text.
   }
-  return { segments: [{ text: text.split("\n").pop(), color: null }], tooltip: null, open: null };
+  const segments = [{ text: text.split("\n").pop(), color: null }];
+  return { segments, tooltip: null, open: null, detail: null, note: null };
 }
 
 export function startTitleBar(view, cx) {
@@ -79,13 +87,34 @@ function openLink(url) {
   else exec("xdg-open", [url]);
 }
 
+// The card opens below the item after a short rest and closes once the pointer has left both.
+function hoverItem(view, item, hovered, cx) {
+  view.titleBarHover = hovered ? item : null;
+  if (!item.shown?.detail) return;
+  cx.timer.after(hovered ? OPEN_DELAY_MS : CLOSE_DELAY_MS, () => {
+    const open = shared("title-bar-detail.open");
+    if (hovered) {
+      const b = view.titleBarBounds;
+      if (view.titleBarHover !== item || open || !b) return;
+      const x = Math.max(8, b.x + b.width - CARD_WIDTH);
+      openOverlay({ mod: "title-bar-detail", kind: "popup", width: CARD_WIDTH,
+        at: { x, y: b.y + b.height + 6 },
+        props: { detail: item.shown.detail, note: item.shown.note } });
+    } else if (open && !view.titleBarHover && !shared("title-bar-detail.hover")) {
+      closeOverlay(open);
+    }
+  });
+}
+
 export function titleBarItems(view, t) {
   const items = (view.titleBar ?? []).filter(item => item.shown);
   return h_flex().flex_none().items_center().children(items.map((item, i) => {
-    const { segments, tooltip, open } = item.shown;
+    const { segments, tooltip, open, detail } = item.shown;
     return h_flex().id(`title-bar-${i}`).h(28).px(9).mr(4).gap(5).rounded(7).flex_none()
       .items_center().text_size(12.5).text_color(t.muted)
-      .when(Boolean(tooltip), el => el.tooltip(tooltip))
+      .on_mouse_move(e => { view.titleBarBounds = e.bounds; })
+      .on_hover((hovered, cx) => hoverItem(view, item, hovered, cx))
+      .when(Boolean(tooltip) && !detail, el => el.tooltip(tooltip))
       .when(Boolean(open), el => el.hover(s => s.bg(t.hover))
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .on_click(() => openLink(open)))
