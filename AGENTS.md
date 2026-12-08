@@ -192,6 +192,22 @@ Zsh shell, Powerlevel10k, window management, terminal configs.
   (`Set-OpenCodeConfig`). `opencode-token-metrics` adds a tok/s meter to the
   prompt footer.
 
+## Rex
+
+- `rex/themes/dimmed_monokai.ini` is the approved full Windows theme and the source of the
+  macOS terminal palette. Keep its ANSI colors in sync with Herdr's Dimmed Monokai theme.
+- Windows setup, PowerShell startup, and daily updates call `Sync-DotfilesRexSettings`.
+  It installs `palettes/dimmed_monokai.ini` beside Rex's `config.ini`, migrates the old inline
+  palette, and merges only `rex/settings.windows.ini` root keys. Existing config is backed
+  up once to `config.ini.before-dotfiles.bak`. No app directory is created if Rex is absent.
+- macOS setup and zsh startup run `rex/sync-macos.sh`. It generates a Ghostty theme and uses
+  Rex's documented CLI import/settings actions. A missing CLI or stopped client is retried
+  on a later shell startup. It uses Classic, tinted dark appearance and sRGB colors.
+  macOS derives its own native UI surfaces; it cannot import Windows UI tokens this way.
+- Both syncs remember the last applied source and apply preferences only when it changes,
+  so later local theme choices stick until the next repo theme/settings update. macOS state
+  lives in `~/Library/Application Support/dotfiles/rex`. Neither sync installs the Rex app.
+
 ## Agent Skills
 
 - Skills live in `.agents/skills/` and are installed to `~/.agents/skills`.

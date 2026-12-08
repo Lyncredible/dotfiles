@@ -444,6 +444,9 @@ main() {
   install_terminal_font || printf '%s\n' 'Warning: could not install JetBrainsMono Nerd Font.' >&2
   ensure_claude_config
   ensure_local_bin
+  if [ -f "$DOTFILES_DIR/rex/sync-macos.sh" ]; then
+    sh "$DOTFILES_DIR/rex/sync-macos.sh" "$DOTFILES_DIR"
+  fi
   install_jq || printf '%s\n' 'Warning: could not install jq.' >&2
   ensure_herdr_mods
   ensure_herdr_files_plus_layout ||

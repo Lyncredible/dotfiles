@@ -572,6 +572,7 @@ function Invoke-Setup {
   Set-OpenCodeConfig -DotfilesDir $DotfilesDir
   Set-AgentSkills -DotfilesDir $DotfilesDir
   Sync-DotfilesCodexSettings -DotfilesDir $DotfilesDir
+  Sync-DotfilesRexSettings -DotfilesDir $DotfilesDir
   # No core.hooksPath here: hooks/pre-push runs `make check`, which needs make and shellspec.
   if (-not $SkipInstall) {
     Set-ProfileExecutionPolicy

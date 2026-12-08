@@ -265,6 +265,7 @@ Describe 'Invoke-DotfilesUpdate' {
     Mock Update-DotfilesTools {}
     Mock Update-DotfilesRepo { $true }
     Mock Sync-DotfilesCodexSettings {}
+    Mock Sync-DotfilesRexSettings {}
   }
 
   It 'reruns setup without installs when HEAD moved, then updates tools' {
@@ -276,11 +277,14 @@ Describe 'Invoke-DotfilesUpdate' {
     Should -Invoke Update-DotfilesTools -Times 1 -Exactly
   }
 
-  It 'syncs Codex settings without rerunning setup when HEAD did not move' {
+  It 'syncs app settings without rerunning setup when HEAD did not move' {
     Mock Get-DotfilesHead { 'aaa' }
     Invoke-DotfilesUpdate -DotfilesDir $dir -TimestampFile $stamp -LockFile $lock
     Test-Path (Join-Path $dir 'setup-ran') | Should -BeFalse
     Should -Invoke Sync-DotfilesCodexSettings -Times 1 -Exactly -ParameterFilter {
+      $DotfilesDir -eq $dir
+    }
+    Should -Invoke Sync-DotfilesRexSettings -Times 1 -Exactly -ParameterFilter {
       $DotfilesDir -eq $dir
     }
     Should -Invoke Update-DotfilesTools -Times 1 -Exactly

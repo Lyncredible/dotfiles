@@ -6,6 +6,7 @@ SHELLCHECK_FILES = \
 	common.sh \
 	install.sh \
 	setup.sh \
+	rex/sync-macos.sh \
 	herdr/mods/files-plus/store-image.sh \
 	$(wildcard .local/bin/*) \
 	$(wildcard spec/*.sh)
@@ -33,7 +34,8 @@ test-integration: test-integration-deps
 		for f in $(FILES); do env $(TEST_ENV) sh "$$f" || exit $$?; done; \
 	else \
 		env $(TEST_ENV) sh ./spec/integration_zsh_startup.sh && \
-		env $(TEST_ENV) sh ./spec/integration_antigen_lock.sh; \
+		env $(TEST_ENV) sh ./spec/integration_antigen_lock.sh && \
+		env $(TEST_ENV) sh ./spec/integration_rex_theme.sh; \
 	fi
 
 test-deps:

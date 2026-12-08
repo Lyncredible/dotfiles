@@ -321,6 +321,9 @@ sync_claude_settings
 sync_antigravity_settings
 sync_opencode_settings
 sync_codex_settings
+if [[ -f "$HOME/.dotfiles/rex/sync-macos.sh" ]]; then
+  sh "$HOME/.dotfiles/rex/sync-macos.sh" "$HOME/.dotfiles"
+fi
 register_tmux_ssh_hook
 set_terminal_title
 configure_ulimit

@@ -2,6 +2,7 @@
 # only; install.ps1 is the one script that must also run in Windows PowerShell 5.1.
 
 . (Join-Path $PSScriptRoot 'codex.ps1')
+. (Join-Path $PSScriptRoot 'rex.ps1')
 
 # Windows tools. Setup skips a package when its Command is on PATH or one of its Paths exists.
 $AutoHotkeyPaths = @(
@@ -244,6 +245,7 @@ function Invoke-DotfilesUpdate {
       & (Join-Path $DotfilesDir 'setup.ps1') -SkipInstall
     } else {
       Sync-DotfilesCodexSettings -DotfilesDir $DotfilesDir
+      Sync-DotfilesRexSettings -DotfilesDir $DotfilesDir
     }
     Update-DotfilesTools
   } finally {
