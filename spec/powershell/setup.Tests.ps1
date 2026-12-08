@@ -608,11 +608,20 @@ Describe 'Set-OpenCodeConfig' {
     $merged.animations | Should -BeTrue
     $merged.session.sidebar | Should -Be 'hide'
     $merged.plugins | Should -Be @('local-plugin', 'opencode-token-metrics')
+    $merged.theme.name | Should -Be 'dimmed-monokai'
+    $merged.theme.mode | Should -Be 'dark'
+    $theme = Join-Path $configDir 'themes\dimmed-monokai.json'
+    [IO.File]::ReadAllText($theme) | Should -Be (
+      [IO.File]::ReadAllText((Join-Path $repo 'opencode\themes\dimmed-monokai.json')))
 
     $merged.session.sidebar = 'auto'
+    $merged.theme.name = 'local'
     $merged | ConvertTo-Json | Set-Content -LiteralPath $settings
+    Remove-Item -LiteralPath $theme
     Set-OpenCodeConfig -DotfilesDir $repo -ConfigDir $configDir
     ([IO.File]::ReadAllText($settings) | ConvertFrom-Json).session.sidebar | Should -Be 'auto'
+    ([IO.File]::ReadAllText($settings) | ConvertFrom-Json).theme.name | Should -Be 'local'
+    Test-Path -LiteralPath $theme | Should -BeTrue
   }
 }
 

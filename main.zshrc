@@ -159,6 +159,11 @@ sync_antigravity_settings() {
 
 sync_opencode_settings() {
   local config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
+  local theme="$HOME/.dotfiles/opencode/themes/dimmed-monokai.json"
+  if [[ -f "$theme" ]]; then
+    "$MKDIR_BIN" -p "$config_dir/themes"
+    ln -sfn "$theme" "$config_dir/themes/dimmed-monokai.json"
+  fi
   merge_dotfiles_json_settings \
     "$HOME/.dotfiles/opencode/cli.json" \
     "$config_dir/cli.json" \

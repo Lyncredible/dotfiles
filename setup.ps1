@@ -424,6 +424,16 @@ function Set-OpenCodeConfig {
   $dist = Join-Path $DotfilesDir 'opencode\cli.json'
   if (-not (Test-Path -LiteralPath $dist)) { return }
   $null = New-Item -ItemType Directory -Force -Path $ConfigDir
+  $theme = Join-Path $DotfilesDir 'opencode\themes\dimmed-monokai.json'
+  if (Test-Path -LiteralPath $theme) {
+    $themesDir = Join-Path $ConfigDir 'themes'
+    $null = New-Item -ItemType Directory -Force -Path $themesDir
+    $target = Join-Path $themesDir 'dimmed-monokai.json'
+    if (-not (Test-Path -LiteralPath $target) -or
+        [IO.File]::ReadAllText($target) -cne [IO.File]::ReadAllText($theme)) {
+      Copy-Item -LiteralPath $theme -Destination $target -Force
+    }
+  }
   Merge-DotfilesJsonSettings -Dist $dist -Settings (Join-Path $ConfigDir 'cli.json') `
     -Applied (Join-Path $ConfigDir '.dotfiles-cli.json')
 }

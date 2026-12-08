@@ -192,6 +192,9 @@ Zsh shell, Powerlevel10k, window management, terminal configs.
   policy. zsh merges at startup (`sync_opencode_settings`); `setup.ps1` on Windows
   (`Set-OpenCodeConfig`). `opencode-token-metrics` adds a tok/s meter to the
   prompt footer.
+- `opencode/themes/dimmed-monokai.json` uses the Herdr/Rex Dimmed Monokai palette.
+  zsh links the theme into OpenCode's config directory; Windows setup copies it.
+  `cli.json` selects it in dark mode. Later local theme choices persist until that config changes.
 
 ## Rex
 

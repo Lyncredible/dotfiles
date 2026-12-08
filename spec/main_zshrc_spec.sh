@@ -431,15 +431,40 @@ STUB
     mkdir -p "$TEST_HOME/.dotfiles/opencode" "$TEST_HOME/.config/opencode"
     ln -s "$(command -v jq)" "$TEST_BIN/jq"
     cp "$SHELLSPEC_PROJECT_ROOT/opencode/cli.json" "$TEST_HOME/.dotfiles/opencode/"
+    cp -R "$SHELLSPEC_PROJECT_ROOT/opencode/themes" "$TEST_HOME/.dotfiles/opencode/"
     printf '%s\n' '{"animations":true,"session":{"sidebar":"auto","scrollbar":false}}' \
       > "$TEST_HOME/.config/opencode/cli.json"
-    When run run_main_eval 'jq -r ".session.sidebar, .animations, .session.scrollbar" \
-      "$HOME/.config/opencode/cli.json"'
+    When run run_main_eval '
+      jq -r ".session.sidebar, .animations, .session.scrollbar, .theme.name, .theme.mode" \
+        "$HOME/.config/opencode/cli.json"'
     The status should be success
     The line 1 of output should equal 'hide'
     The line 2 of output should equal 'true'
     The line 3 of output should equal 'false'
+    The line 4 of output should equal 'dimmed-monokai'
+    The line 5 of output should equal 'dark'
     The file "$TEST_HOME/.config/opencode/.dotfiles-cli.json" should be exist
+    The path "$TEST_HOME/.config/opencode/themes/dimmed-monokai.json" should be symlink
+  End
+
+  It 'repairs the OpenCode theme link and preserves local theme choices on repeat sync'
+    mkdir -p "$TEST_HOME/.dotfiles/opencode" "$TEST_HOME/.config/opencode/themes"
+    ln -s "$(command -v jq)" "$TEST_BIN/jq"
+    cp -R "$SHELLSPEC_PROJECT_ROOT/opencode/." "$TEST_HOME/.dotfiles/opencode/"
+    printf '%s\n' '{}' > "$TEST_HOME/.config/opencode/themes/local.json"
+    When run run_main_eval '
+      config="$HOME/.config/opencode/cli.json"
+      jq ".theme.name = \"local\"" "$config" > "$config.tmp"
+      mv "$config.tmp" "$config"
+      rm "$HOME/.config/opencode/themes/dimmed-monokai.json"
+      sync_opencode_settings
+      jq -r .theme.name "$config"
+      cmp "$HOME/.dotfiles/opencode/themes/dimmed-monokai.json" \
+        "$HOME/.config/opencode/themes/dimmed-monokai.json"'
+    The status should be success
+    The output should equal 'local'
+    The file "$TEST_HOME/.config/opencode/themes/local.json" should be exist
+    The path "$TEST_HOME/.config/opencode/themes/dimmed-monokai.json" should be symlink
   End
 
   It 'creates Codex config from dist when config.toml is missing'
