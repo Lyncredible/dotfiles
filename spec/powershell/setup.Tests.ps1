@@ -767,9 +767,10 @@ Describe 'repo .gitconfig' {
     $LASTEXITCODE | Should -Be 0 -Because "$out"
   }
 
-  It 'uses OpenSSL for HTTPS, which does post-quantum key exchange' {
+  It 'does not pin http.sslBackend, which gnutls-only git builds reject' {
     $gitconfig = (Resolve-Path (Join-Path $PSScriptRoot '..\..\.gitconfig')).Path
-    & git config --file $gitconfig http.sslBackend | Should -Be 'openssl'
+    $backend = & git config --file $gitconfig http.sslBackend
+    $backend | Should -BeNullOrEmpty
   }
 }
 
