@@ -32,7 +32,12 @@
         }
       },
       "formfield": {
-        "base": "#b9bcba"
+        "base": "#b9bcba",
+        "$hovered": "#72a1b3",
+        "$focused": "#72a1b3",
+        "$pressed": "#72a1b3",
+        "$disabled": "#888987",
+        "$selected": "#879a3b"
       },
       "feedback": {
         "error": {
