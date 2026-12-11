@@ -18,14 +18,14 @@ printf '%s\n' "$*" >> "$REX_TEST_CALLS"
 [ "${REX_TEST_FAIL:-0}" = 0 ]
 STUB
 chmod +x "$REX_BIN" "$UNAME_BIN"
-sync_theme() { sh "$repo/rex/sync-macos.sh" "$tmp/dots"; }
+sync_theme() { env "$@" sh "$repo/rex/sync-macos.sh" "$tmp/dots"; }
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
-REX_TEST_OS=Linux sync_theme
+sync_theme REX_TEST_OS=Linux
 [ ! -e "$tmp/calls" ] || fail 'Linux invoked a client action'
-REX_BIN="$tmp/missing" sync_theme
+sync_theme REX_BIN="$tmp/missing"
 [ ! -e "$REX_THEME_STATE_DIR" ] || fail 'missing app created state'
-REX_TEST_FAIL=1 sync_theme 2> "$tmp/warning"
+sync_theme REX_TEST_FAIL=1 2> "$tmp/warning"
 [ ! -e "$REX_THEME_STATE_DIR/.imported-theme.ini" ] || fail 'failed import was stamped'
 grep -q 'sync pending' "$tmp/warning" || fail 'missing retry message'
 : > "$tmp/calls"

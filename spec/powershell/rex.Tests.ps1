@@ -21,11 +21,20 @@ Describe 'Sync-DotfilesRexSettings' {
     Test-Path (Split-Path $missing) | Should -BeFalse
   }
 
-  It 'creates the theme and appearance defaults on first installation' {
+  It 'creates the theme and appearance defaults from <ending> sources' -ForEach @(
+    @{ ending = 'LF'; newline = "`n" }
+    @{ ending = 'CRLF'; newline = "`r`n" }
+  ) {
+    foreach ($relative in @('themes\dimmed_monokai.ini', 'settings.windows.ini')) {
+      $path = Join-Path $dots "rex\$relative"
+      $content = [IO.File]::ReadAllText($path).Replace("`r`n", "`n")
+      [IO.File]::WriteAllText($path, $content.Replace("`n", $newline))
+    }
     Sync-DotfilesRexSettings -DotfilesDir $dots -ConfigPath $config
     Get-Content -Raw $config | Should -Match 'dark_theme_color_palette = dimmed_monokai'
     Get-Content -Raw $palette | Should -BeExactly (
-      [IO.File]::ReadAllText((Join-Path $dots 'rex\themes\dimmed_monokai.ini')))
+      [IO.File]::ReadAllText((Join-Path $dots 'rex\themes\dimmed_monokai.ini')).Replace(
+        "`r`n", "`n"))
     Get-Content -Raw $config | Should -Match 'use_system_accent_color = false'
     Get-Content -Raw $config | Should -Match 'adaptive_color_palette = false'
   }
@@ -95,7 +104,8 @@ Describe 'Rex Dimmed Monokai source' {
   It 'matches all Herdr terminal colors and the approved UI surface' {
     $herdr = Get-Content -Raw (Join-Path $repo 'herdr\themes\dimmed-monokai.json') |
       ConvertFrom-Json
-    $ini = Get-Content -Raw (Join-Path $repo 'rex\themes\dimmed_monokai.ini')
+    $ini = (Get-Content -Raw (Join-Path $repo 'rex\themes\dimmed_monokai.ini')).Replace(
+      "`r`n", "`n")
     $ini | Should -Match ('(?m)^background = ' + $herdr.background + '$')
     $ini | Should -Match ('(?m)^foreground = ' + $herdr.foreground + '$')
     $ini | Should -Match ('(?m)^cursor = ' + $herdr.cursor + '$')
