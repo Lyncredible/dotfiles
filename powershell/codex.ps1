@@ -83,7 +83,8 @@ function Merge-CodexSettings {
   }
 }
 
-# Setup, profile startup, and scheduled updates can overlap. Let the first sync finish.
+# Setup runs can overlap (a manual setup beside the daily update's rerun). Let the
+# first sync finish.
 function Sync-DotfilesCodexSettings {
   param(
     [Parameter(Mandatory)][string]$DotfilesDir,

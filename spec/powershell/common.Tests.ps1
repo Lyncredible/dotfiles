@@ -253,6 +253,42 @@ Describe 'Sync-DotfilesCodexSettings' {
   }
 }
 
+Describe 'Sync-DotfilesOpenCodeSettings' {
+  It 'copies the theme, merges cli.json, and preserves local edits on a second run' {
+    $repo = Resolve-Path (Join-Path $PSScriptRoot '..\..') | Select-Object -ExpandProperty Path
+    $configDir = Join-Path $TestDrive 'opencode config'
+    $null = New-Item -ItemType Directory -Path $configDir
+    $settings = Join-Path $configDir 'cli.json'
+    Set-Content -LiteralPath $settings `
+      -Value '{"animations":true,"session":{"sidebar":"auto"},"plugins":["local-plugin"]}'
+
+    Sync-DotfilesOpenCodeSettings -DotfilesDir $repo -ConfigDir $configDir
+    $merged = [IO.File]::ReadAllText($settings) | ConvertFrom-Json -AsHashtable
+    $merged.animations | Should -BeTrue
+    $merged.session.sidebar | Should -Be 'hide'
+    $merged.plugins | Should -Be @('local-plugin', 'opencode-token-metrics')
+    $merged.theme.name | Should -Be 'dimmed-monokai'
+    $merged.theme.mode | Should -Be 'dark'
+    $theme = Join-Path $configDir 'themes\dimmed-monokai.json'
+    $repoTheme = [IO.File]::ReadAllText((Join-Path $repo 'opencode\themes\dimmed-monokai.json'))
+    [IO.File]::ReadAllText($theme) | Should -Be $repoTheme
+
+    $merged.session.sidebar = 'auto'
+    $merged.theme.name = 'local'
+    $merged | ConvertTo-Json | Set-Content -LiteralPath $settings
+    Remove-Item -LiteralPath $theme
+    Sync-DotfilesOpenCodeSettings -DotfilesDir $repo -ConfigDir $configDir
+    ([IO.File]::ReadAllText($settings) | ConvertFrom-Json).session.sidebar | Should -Be 'auto'
+    ([IO.File]::ReadAllText($settings) | ConvertFrom-Json).theme.name | Should -Be 'local'
+    Test-Path -LiteralPath $theme | Should -BeTrue
+
+    # A stale copy from before a repo theme change is replaced, not kept.
+    Set-Content -LiteralPath $theme -Value 'stale'
+    Sync-DotfilesOpenCodeSettings -DotfilesDir $repo -ConfigDir $configDir
+    [IO.File]::ReadAllText($theme) | Should -Be $repoTheme
+  }
+}
+
 Describe 'Invoke-DotfilesUpdate' {
   BeforeEach {
     $script:dir = Join-Path $TestDrive ([guid]::NewGuid())
@@ -265,6 +301,7 @@ Describe 'Invoke-DotfilesUpdate' {
     Mock Update-DotfilesTools {}
     Mock Update-DotfilesRepo { $true }
     Mock Sync-DotfilesCodexSettings {}
+    Mock Sync-DotfilesOpenCodeSettings {}
     Mock Sync-DotfilesRexSettings {}
   }
 
@@ -277,16 +314,13 @@ Describe 'Invoke-DotfilesUpdate' {
     Should -Invoke Update-DotfilesTools -Times 1 -Exactly
   }
 
-  It 'syncs app settings without rerunning setup when HEAD did not move' {
+  It 'updates tools without rerunning setup or syncing app settings when HEAD did not move' {
     Mock Get-DotfilesHead { 'aaa' }
     Invoke-DotfilesUpdate -DotfilesDir $dir -TimestampFile $stamp -LockFile $lock
     Test-Path (Join-Path $dir 'setup-ran') | Should -BeFalse
-    Should -Invoke Sync-DotfilesCodexSettings -Times 1 -Exactly -ParameterFilter {
-      $DotfilesDir -eq $dir
-    }
-    Should -Invoke Sync-DotfilesRexSettings -Times 1 -Exactly -ParameterFilter {
-      $DotfilesDir -eq $dir
-    }
+    Should -Invoke Sync-DotfilesCodexSettings -Times 0 -Exactly
+    Should -Invoke Sync-DotfilesOpenCodeSettings -Times 0 -Exactly
+    Should -Invoke Sync-DotfilesRexSettings -Times 0 -Exactly
     Should -Invoke Update-DotfilesTools -Times 1 -Exactly
   }
 

@@ -594,37 +594,6 @@ Describe 'Set-AntigravityConfig' {
   }
 }
 
-Describe 'Set-OpenCodeConfig' {
-  It 'hides the sidebar and preserves local edits on a second run' {
-    $repo = Resolve-Path (Join-Path $PSScriptRoot '..\..') | Select-Object -ExpandProperty Path
-    $configDir = Join-Path $TestDrive 'opencode config'
-    $null = New-Item -ItemType Directory -Path $configDir
-    $settings = Join-Path $configDir 'cli.json'
-    Set-Content -LiteralPath $settings `
-      -Value '{"animations":true,"session":{"sidebar":"auto"},"plugins":["local-plugin"]}'
-
-    Set-OpenCodeConfig -DotfilesDir $repo -ConfigDir $configDir
-    $merged = [IO.File]::ReadAllText($settings) | ConvertFrom-Json -AsHashtable
-    $merged.animations | Should -BeTrue
-    $merged.session.sidebar | Should -Be 'hide'
-    $merged.plugins | Should -Be @('local-plugin', 'opencode-token-metrics')
-    $merged.theme.name | Should -Be 'dimmed-monokai'
-    $merged.theme.mode | Should -Be 'dark'
-    $theme = Join-Path $configDir 'themes\dimmed-monokai.json'
-    [IO.File]::ReadAllText($theme) | Should -Be (
-      [IO.File]::ReadAllText((Join-Path $repo 'opencode\themes\dimmed-monokai.json')))
-
-    $merged.session.sidebar = 'auto'
-    $merged.theme.name = 'local'
-    $merged | ConvertTo-Json | Set-Content -LiteralPath $settings
-    Remove-Item -LiteralPath $theme
-    Set-OpenCodeConfig -DotfilesDir $repo -ConfigDir $configDir
-    ([IO.File]::ReadAllText($settings) | ConvertFrom-Json).session.sidebar | Should -Be 'auto'
-    ([IO.File]::ReadAllText($settings) | ConvertFrom-Json).theme.name | Should -Be 'local'
-    Test-Path -LiteralPath $theme | Should -BeTrue
-  }
-}
-
 Describe 'Set-AgentSkills' {
   BeforeEach {
     $script:root = Join-Path $TestDrive ([guid]::NewGuid())

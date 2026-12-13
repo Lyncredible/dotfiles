@@ -86,9 +86,12 @@ Zsh shell, Powerlevel10k, window management, terminal configs.
 - Auto-update: the profile starts `powershell/update.ps1` in a hidden process when
   `~/.dotfiles-update-pwsh` is a day old. It takes a lock on `~/.dotfiles-update-pwsh.lock`
   (never delete it), fetches and rebases onto origin/master, reruns `setup.ps1 -SkipInstall`
-  if HEAD moved, then upgrades the winget packages and modules. Like zsh, a failed rebase is
-  aborted and a failed update retried an hour later. Set `DOTFILES_SKIP_UPDATE=1`
-  to turn it off. Output goes to `~/.dotfiles-update-pwsh.log`.
+  if HEAD moved, then upgrades the winget packages and modules. App settings (Claude,
+  Codex, OpenCode, Rex) sync only through setup — manually, or on that HEAD-moved rerun —
+  never from the profile or a HEAD-unchanged update, so a change pulled in by hand waits
+  for the next setup run. Like zsh, a failed rebase is aborted and a failed update retried
+  an hour later. Set `DOTFILES_SKIP_UPDATE=1` to turn it off. Output goes to
+  `~/.dotfiles-update-pwsh.log`.
 - Ghostty has no per-OS config conditionals. `ghostty/config` is shared; `ghostty/macos`,
   `ghostty/linux`, and `ghostty/windows` hold per-OS settings. Shortcuts use Cmd in `macos`
   and Alt in `keys-alt`, which `linux` and `windows` include. Ghostty's config dir is a real
@@ -175,8 +178,8 @@ Zsh shell, Powerlevel10k, window management, terminal configs.
 - `.codex/config.toml.dist` holds repo-managed Codex defaults. Its root keys and the two
   status line keys in `[tui]` replace those in `~/.codex/config.toml`; other settings are left
   alone. Keep managed values on a single line. zsh merges at startup (`merge_codex_settings`).
-  Windows merges at PowerShell startup, setup, and after a successful scheduled update
-  (`Sync-DotfilesCodexSettings`).
+  Windows merges only in setup (`Sync-DotfilesCodexSettings`), which the daily update
+  reruns when HEAD moved.
 
 ## Antigravity CLI
 
@@ -189,18 +192,21 @@ Zsh shell, Powerlevel10k, window management, terminal configs.
 
 - `opencode/cli.json` (TUI settings and plugins) is merged into
   `~/.config/opencode/cli.json` (`$XDG_CONFIG_HOME` on Unix) with the Claude Code merge
-  policy. zsh merges at startup (`sync_opencode_settings`); `setup.ps1` on Windows
-  (`Set-OpenCodeConfig`). `opencode-token-metrics` adds a tok/s meter to the
+  policy. zsh merges at startup (`sync_opencode_settings`); Windows syncs it only in
+  setup (`Sync-DotfilesOpenCodeSettings` in `powershell/opencode.ps1`), which the daily
+  update reruns when HEAD moved. `opencode-token-metrics` adds a tok/s meter to the
   prompt footer.
 - `opencode/themes/dimmed-monokai.json` uses the Herdr/Rex Dimmed Monokai palette.
-  zsh links the theme into OpenCode's config directory; Windows setup copies it.
-  `cli.json` selects it in dark mode. Later local theme choices persist until that config changes.
+  zsh links the theme into OpenCode's config directory; Windows setup copies it,
+  replacing a copy only when it differs. `cli.json` selects it in dark mode. Later
+  local theme choices persist until that config changes.
 
 ## Rex
 
 - `rex/themes/dimmed_monokai.ini` is the approved full Windows theme and the source of the
   macOS terminal palette. Keep its ANSI colors in sync with Herdr's Dimmed Monokai theme.
-- Windows setup, PowerShell startup, and daily updates call `Sync-DotfilesRexSettings`.
+- Windows setup calls `Sync-DotfilesRexSettings` (the daily update reruns setup when
+  HEAD moved; neither the profile nor a HEAD-unchanged update syncs it).
   It installs `palettes/dimmed_monokai.ini` beside Rex's `config.ini`, migrates the old inline
   palette, and merges only `rex/settings.windows.ini` root keys. Existing config is backed
   up once to `config.ini.before-dotfiles.bak`. No app directory is created if Rex is absent.

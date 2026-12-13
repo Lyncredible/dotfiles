@@ -2,6 +2,7 @@
 # only; install.ps1 is the one script that must also run in Windows PowerShell 5.1.
 
 . (Join-Path $PSScriptRoot 'codex.ps1')
+. (Join-Path $PSScriptRoot 'opencode.ps1')
 . (Join-Path $PSScriptRoot 'rex.ps1')
 
 # Windows tools. Setup skips a package when its Command is on PATH or one of its Paths exists.
@@ -80,6 +81,63 @@ $DotfilesModules = @(
 function Get-DotfilesDefaultDir {
   if ($env:DOTFILES_DIR) { return $env:DOTFILES_DIR }
   return (Join-Path $HOME '.dotfiles')
+}
+
+# Deep merge, $Second winning: objects key by key, lists combined without duplicates. The
+# same as merge_json_prefer_second in common.sh.
+function Merge-JsonValue {
+  param($First, $Second)
+  if ($First -is [Collections.IDictionary] -and $Second -is [Collections.IDictionary]) {
+    foreach ($key in @($Second.Keys)) {
+      if ($First.Contains($key)) {
+        $First[$key] = Merge-JsonValue -First $First[$key] -Second $Second[$key]
+      } else {
+        $First[$key] = $Second[$key]
+      }
+    }
+    return $First
+  }
+  if ($First -is [array] -and $Second -is [array]) {
+    $items = [Collections.Generic.List[object]]::new()
+    $seen = [Collections.Generic.HashSet[string]]::new()
+    foreach ($item in @($First) + @($Second)) {
+      if ($seen.Add((ConvertTo-Json -InputObject $item -Compress -Depth 32))) { $items.Add($item) }
+    }
+    return , $items.ToArray()
+  }
+  # The comma keeps PowerShell from unrolling an array into its items.
+  if ($Second -is [array]) { return , $Second }
+  return $Second
+}
+
+# Merge repo-managed JSON once per revision so changes made by the CLI are kept until
+# the repo defaults change. merge_dotfiles_json_settings in common.sh is the zsh version.
+function Merge-DotfilesJsonSettings {
+  param(
+    [Parameter(Mandatory)][string]$Dist,
+    [Parameter(Mandatory)][string]$Settings,
+    [Parameter(Mandatory)][string]$Applied
+  )
+  if (-not (Test-Path -LiteralPath $Dist)) { return }
+  $distText = [IO.File]::ReadAllText($Dist)
+  if ((Test-Path -LiteralPath $Applied) -and [IO.File]::ReadAllText($Applied) -eq $distText) {
+    return
+  }
+  $merged = $distText
+  if (Test-Path -LiteralPath $Settings) {
+    try {
+      $current = [IO.File]::ReadAllText($Settings) | ConvertFrom-Json -AsHashtable
+      $repo = $distText | ConvertFrom-Json -AsHashtable
+    } catch {
+      Write-Warning "Could not merge settings at ${Settings}: $_"
+      return
+    }
+    if ($null -eq $current) { $current = [ordered]@{} }
+    $merged = (Merge-JsonValue -First $current -Second $repo | ConvertTo-Json -Depth 32) + "`n"
+  }
+  $utf8 = [Text.UTF8Encoding]::new($false)
+  [IO.File]::WriteAllText($Settings, $merged, $utf8)
+  [IO.File]::WriteAllText($Applied, $distText, $utf8)
 }
 
 # PowerShell port of .local/bin/whereami, which sets WHEREAMI for the zsh tab title: the
@@ -241,11 +299,9 @@ function Invoke-DotfilesUpdate {
     $after = Get-DotfilesHead -DotfilesDir $DotfilesDir
     Write-DotfilesUpdateTimestamp -Path $TimestampFile
 
+    # App settings sync only through setup: manually, or here on a HEAD move.
     if ($before -ne $after) {
       & (Join-Path $DotfilesDir 'setup.ps1') -SkipInstall
-    } else {
-      Sync-DotfilesCodexSettings -DotfilesDir $DotfilesDir
-      Sync-DotfilesRexSettings -DotfilesDir $DotfilesDir
     }
     Update-DotfilesTools
   } finally {

@@ -304,62 +304,8 @@ function Set-DirectoryLink {
   $null = New-Item -ItemType Junction -Path $Link -Target $Target
 }
 
-# Deep merge, $Second winning: objects key by key, lists combined without duplicates. The
-# same as merge_json_prefer_second in common.sh.
-function Merge-JsonValue {
-  param($First, $Second)
-  if ($First -is [Collections.IDictionary] -and $Second -is [Collections.IDictionary]) {
-    foreach ($key in @($Second.Keys)) {
-      if ($First.Contains($key)) {
-        $First[$key] = Merge-JsonValue -First $First[$key] -Second $Second[$key]
-      } else {
-        $First[$key] = $Second[$key]
-      }
-    }
-    return $First
-  }
-  if ($First -is [array] -and $Second -is [array]) {
-    $items = [Collections.Generic.List[object]]::new()
-    $seen = [Collections.Generic.HashSet[string]]::new()
-    foreach ($item in @($First) + @($Second)) {
-      if ($seen.Add((ConvertTo-Json -InputObject $item -Compress -Depth 32))) { $items.Add($item) }
-    }
-    return , $items.ToArray()
-  }
-  # The comma keeps PowerShell from unrolling an array into its items.
-  if ($Second -is [array]) { return , $Second }
-  return $Second
-}
-
-# Merge repo-managed JSON once per revision so changes made by the CLI are kept until
-# the repo defaults change. merge_dotfiles_json_settings in common.sh is the zsh version.
-function Merge-DotfilesJsonSettings {
-  param(
-    [Parameter(Mandatory)][string]$Dist,
-    [Parameter(Mandatory)][string]$Settings,
-    [Parameter(Mandatory)][string]$Applied
-  )
-  if (-not (Test-Path -LiteralPath $Dist)) { return }
-  $distText = [IO.File]::ReadAllText($Dist)
-  if ((Test-Path -LiteralPath $Applied) -and [IO.File]::ReadAllText($Applied) -eq $distText) {
-    return
-  }
-  $merged = $distText
-  if (Test-Path -LiteralPath $Settings) {
-    try {
-      $current = [IO.File]::ReadAllText($Settings) | ConvertFrom-Json -AsHashtable
-      $repo = $distText | ConvertFrom-Json -AsHashtable
-    } catch {
-      Write-Warning "Could not merge settings at ${Settings}: $_"
-      return
-    }
-    if ($null -eq $current) { $current = [ordered]@{} }
-    $merged = (Merge-JsonValue -First $current -Second $repo | ConvertTo-Json -Depth 32) + "`n"
-  }
-  $utf8 = [Text.UTF8Encoding]::new($false)
-  [IO.File]::WriteAllText($Settings, $merged, $utf8)
-  [IO.File]::WriteAllText($Applied, $distText, $utf8)
-}
+# Merge-JsonValue and Merge-DotfilesJsonSettings live in powershell/common.ps1, shared
+# with the daily update's OpenCode sync.
 
 # Junction each of the repo's skills into $SkillsDir, keeping whatever else is there.
 function Set-SkillLinks {
@@ -413,29 +359,6 @@ function Set-AntigravityConfig {
   $null = New-Item -ItemType Directory -Force -Path $ConfigDir
   Merge-DotfilesJsonSettings -Dist $dist -Settings (Join-Path $ConfigDir 'settings.json') `
     -Applied (Join-Path $ConfigDir '.dotfiles-settings.json')
-}
-
-# OpenCode reads ~/.config/opencode on Windows too.
-function Set-OpenCodeConfig {
-  param(
-    [Parameter(Mandatory)][string]$DotfilesDir,
-    [string]$ConfigDir = (Join-Path $HOME '.config\opencode')
-  )
-  $dist = Join-Path $DotfilesDir 'opencode\cli.json'
-  if (-not (Test-Path -LiteralPath $dist)) { return }
-  $null = New-Item -ItemType Directory -Force -Path $ConfigDir
-  $theme = Join-Path $DotfilesDir 'opencode\themes\dimmed-monokai.json'
-  if (Test-Path -LiteralPath $theme) {
-    $themesDir = Join-Path $ConfigDir 'themes'
-    $null = New-Item -ItemType Directory -Force -Path $themesDir
-    $target = Join-Path $themesDir 'dimmed-monokai.json'
-    if (-not (Test-Path -LiteralPath $target) -or
-        [IO.File]::ReadAllText($target) -cne [IO.File]::ReadAllText($theme)) {
-      Copy-Item -LiteralPath $theme -Destination $target -Force
-    }
-  }
-  Merge-DotfilesJsonSettings -Dist $dist -Settings (Join-Path $ConfigDir 'cli.json') `
-    -Applied (Join-Path $ConfigDir '.dotfiles-cli.json')
 }
 
 function Get-StartupShortcutPath {
@@ -579,7 +502,7 @@ function Invoke-Setup {
   Set-GitInclude -DotfilesDir $DotfilesDir
   Set-ClaudeConfig -DotfilesDir $DotfilesDir
   Set-AntigravityConfig -DotfilesDir $DotfilesDir
-  Set-OpenCodeConfig -DotfilesDir $DotfilesDir
+  Sync-DotfilesOpenCodeSettings -DotfilesDir $DotfilesDir
   Set-AgentSkills -DotfilesDir $DotfilesDir
   Sync-DotfilesCodexSettings -DotfilesDir $DotfilesDir
   Sync-DotfilesRexSettings -DotfilesDir $DotfilesDir

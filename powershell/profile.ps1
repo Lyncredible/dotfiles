@@ -3,12 +3,6 @@
 
 . (Join-Path $PSScriptRoot 'common.ps1')
 $profileDotfilesDir = Split-Path -Parent $PSScriptRoot
-try {
-  Sync-DotfilesCodexSettings -DotfilesDir $profileDotfilesDir
-  Sync-DotfilesRexSettings -DotfilesDir $profileDotfilesDir
-} catch {
-  Write-Warning "Failed to sync dotfiles app settings: $_"
-}
 Request-DotfilesUpdate -DotfilesDir $profileDotfilesDir
 Remove-Variable profileDotfilesDir
 $editor = Get-DotfilesEditor

@@ -58,7 +58,7 @@ write_retry_timestamp() {
 # Deep-merge two JSON files: objects merge key by key, the second file's values win, and
 # lists are combined (the second file's new items appended, duplicates dropped), so a
 # repo-managed permission list can't erase rules added on one machine.
-# setup.ps1's Merge-DotfilesJsonSettings does the same on Windows.
+# powershell/common.ps1's Merge-DotfilesJsonSettings does the same on Windows.
 merge_json_prefer_second() {
   # $a and $b are value parameters: filter parameters would be evaluated against the
   # reduce's accumulator instead of the two documents.
