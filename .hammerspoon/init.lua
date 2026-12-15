@@ -19,11 +19,17 @@ local SnapTo = {
   RightTwoThirds = "RightTwoThirds"
 }
 
+-- Exact bundle ID lookup. hs.application.find falls back to hs.window.find when the app
+-- is not running, which walks every window over Accessibility and can stall for seconds.
+local function appForBundleID(bundleID)
+  return hs.application.applicationsForBundleID(bundleID)[1]
+end
+
 function toggleAudioVideo(audioOrVideo)
-  local zoom = hs.application.find("us.zoom.xos")
+  local zoom = appForBundleID("us.zoom.xos")
   -- teams2 is the new Teams; com.microsoft.teams is classic Teams.
-  local teams = hs.application.find("com.microsoft.teams2")
-    or hs.application.find("com.microsoft.teams")
+  local teams = appForBundleID("com.microsoft.teams2")
+    or appForBundleID("com.microsoft.teams")
   if not (zoom == nil) then
     if audioOrVideo == "audio" then
       hs.eventtap.keyStroke({"cmd","shift"}, "a", 0, zoom)
